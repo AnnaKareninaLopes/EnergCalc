@@ -1,0 +1,151 @@
+{% extends 'energcalc/base.html' %}
+{% load static %}
+
+{% block conteudo_raiz %}
+
+    <div class="container-fluid vh-100 d-flex flex-column align-items-center justify-content-center px-3" style="background-color: var(--cor-fundo-card);">
+
+        <img src="{% static 'image/Azul-Branca-Pequena.png' %}" alt="Logo resumida do sistema" style="width: 80px;" class="mb-4">
+
+        <h1 class="text-center fs-3 mb-2">Comece a usar o EnergCalc</h1>
+        <p class="text-center mb-4 small" style="color: var(--cor-texto-base); max-width: 420px;">
+            Cadastre-se para fazer os cálculos e descobrir a melhor demanda de energia para sua empresa!
+        </p>
+
+        <form action="{% url 'accounts:create_account' %}" method="post" class="w-100" style="max-width: 400px;">
+            {% csrf_token %}
+
+            {% if form.errors %}
+                <div class="alert alert-danger py-2 mb-3" role="alert">
+                    Por favor, corrija os erros abaixo.
+                </div>
+            {% endif %}
+
+            <div class="mb-3">
+                {{ form.first_name }}
+                {% if form.first_name.errors %}
+                    <div class="text-danger small mt-1 ms-1">{{ form.first_name.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="mb-3">
+                {{ form.last_name }}
+                {% if form.last_name.errors %}
+                    <div class="text-danger small mt-1 ms-1">{{ form.last_name.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="mb-3">
+                {{ form.email }}
+                {% if form.email.errors %}
+                    <div class="text-danger small mt-1 ms-1">{{ form.email.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="mb-3">
+                {{ form.phone }}
+                {% if form.phone.errors %}
+                    <div class="text-danger small mt-1 ms-1">{{ form.phone.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="mb-3">
+                {{ form.job_title }}
+                {% if form.job_title.errors %}
+                    <div class="text-danger small mt-1 ms-1">{{ form.job_title.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="mb-3">
+                <div class="input-group">
+                    {{ form.password1 }}
+                    <button class="btn btn-outline-secondary" type="button" onclick="toggleSenha('id_password1', this)">
+                        👁
+                    </button>
+                </div>
+                {% if form.password1.errors %}
+                    <div class="text-danger small mt-1 ms-1">{{ form.password1.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="mb-4">
+                <div class="input-group">
+                    {{ form.password2 }}
+                    <button class="btn btn-outline-secondary" type="button" onclick="toggleSenha('id_password2', this)">
+                        👁
+                    </button>
+                </div>
+                {% if form.password2.errors %}
+                    <div class="text-danger small mt-1 ms-1">{{ form.password2.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="d-flex flex-column align-items-center">
+                <button type="submit" class="btn w-100 rounded-pill text-white py-2 mb-3" style="background-color: var(--cor-interacao);">
+                    Criar conta
+                </button>
+
+                <a href="{% url 'accounts:login' %}" class="text-decoration-none" style="color: var(--cor-interacao);">
+                    Já tem uma conta? Entrar
+                </a>
+            </div>
+
+        </form>
+    </div>
+
+    <script>
+        function toggleSenha(inputId, botao) {
+            const input = document.getElementById(inputId);
+
+            if (input.type === 'password') {
+                input.type = 'text';
+                botao.style.opacity = '1';
+            } else {
+                input.type = 'password';
+                botao.style.opacity = '0.7';
+            }
+        }
+
+        function aplicarMascaraTelefone(event) {
+            const input = event.target;
+
+            let telefone = input.value.replace(/\D/g, '');
+
+            telefone = telefone.slice(0, 11);
+
+            if (telefone.length <= 2) {
+                input.value = telefone
+                    ? `(${telefone}`
+                    : '';
+                return;
+            }
+
+            if (telefone.length <= 6) {
+                input.value =
+                    `(${telefone.slice(0, 2)}) ${telefone.slice(2)}`;
+                return;
+            }
+
+            if (telefone.length <= 10) {
+                input.value =
+                    `(${telefone.slice(0, 2)}) ` +
+                    `${telefone.slice(2, 6)}-${telefone.slice(6)}`;
+                return;
+            }
+
+            input.value =
+                `(${telefone.slice(0, 2)}) ` +
+                `${telefone.slice(2, 7)}-${telefone.slice(7)}`;
+        }
+
+        const telefoneInput = document.getElementById('id_phone');
+
+        if (telefoneInput) {
+            telefoneInput.addEventListener(
+                'input',
+                aplicarMascaraTelefone
+            );
+        }
+    </script>
+
+{% endblock %}

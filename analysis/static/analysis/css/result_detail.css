@@ -1,0 +1,88 @@
+.chart-print-container {
+    position: relative;
+    width: 100%;
+    height: 550px;
+    min-height: 550px;
+}
+
+.chart-print-container canvas {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 12mm;
+    }
+
+    html,
+    body {
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        background: white !important;
+    }
+
+    #systemLayout {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+    }
+
+    #systemContent {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        background: white !important;
+    }
+
+    #systemContent > .p-4 {
+        padding: 0 !important;
+    }
+
+    .container {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .card {
+        box-shadow: none !important;
+        border: 1px solid #dee2e6 !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .table-responsive {
+        width: 100% !important;
+        overflow: visible !important;
+    }
+
+    .chart-print-container {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 380px !important;
+        min-height: 380px !important;
+        overflow: hidden !important;
+    }
+
+    .chart-print-container > canvas {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 100% !important;
+    }
+
+    #demandChart {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 380px !important;
+    }
+}

@@ -1,0 +1,151 @@
+/* ==========================================================================
+   1. VARIÁVEIS GLOBAIS (Paleta de Cores)
+   ========================================================================== */
+:root {
+    /* Cores Principais */
+    --cor-primaria: #1A365D;       /* Azul Marinho Profundo */
+    --cor-interacao: #2563EB;      /* Azul Royal */
+    --cor-sucesso: #10B981;        /* Verde Esmeralda */
+
+    /* Cores de Fundo e Texto */
+    --cor-fundo-tela: #F8FAFC;     /* Cinza Azulado Claro */
+    --cor-fundo-card: #FFFFFF;     /* Branco Puro */
+    --cor-texto-base: #0F172A;     /* Azul Escuro Acinzentado */
+}
+
+/* ==========================================================================
+   2. ESTILOS BASE (Reset e Corpo do Site)
+   ========================================================================== */
+body {
+    /* Aplica o fundo confortável para leitura de dados e a cor da fonte */
+    background-color: var(--cor-fundo-tela);
+    color: var(--cor-texto-base);
+
+    /* Fonte limpa e sem serifa, ideal para dashboards e números */
+    font-family: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+    /* Remove margens padrão do navegador */
+    margin: 0;
+    padding: 0;
+}
+
+/* ==========================================================================
+   3. COMPONENTES DO SISTEMA (Exemplos de uso prático)
+   ========================================================================== */
+
+/* Barra de Navegação / Cabeçalho */
+.navbar-principal {
+    background-color: var(--cor-primaria);
+    color: var(--cor-fundo-card);
+    padding: 1rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Cartões para exibir os resultados ou formulários do modelo */
+.card-dados {
+    background-color: var(--cor-fundo-card);
+    border-radius: 8px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05); /* Sombra bem suave */
+    margin-bottom: 1.5rem;
+}
+
+/* Botão principal de ação (ex: Rodar o cálculo matemático) */
+.btn-calcular {
+    background-color: var(--cor-sucesso);
+    color: var(--cor-fundo-card);
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+/* Efeito ao passar o mouse no botão */
+.btn-calcular:hover {
+    opacity: 0.9;
+}
+
+/* Links ou botões secundários */
+.link-interativo {
+    color: var(--cor-interacao);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.link-interativo:hover {
+    text-decoration: underline;
+}
+
+/* ==========================================================================
+   4. MINI SIDEBAR (Retrátil com ícones)
+   ========================================================================== */
+#menuLateral {
+    width: 250px;
+    transition: width 0.3s ease;
+    overflow-x: hidden; /* Impede o texto de vazar ao encolher */
+}
+
+/* Largura do menu quando fechado */
+#menuLateral.recolhido {
+    width: 85px;
+}
+
+/* ---------------------------------------------------
+   Estilização do Botão Hambúrguer (Remover borda azul)
+   --------------------------------------------------- */
+#btnMenu:focus, #btnMenu:active {
+    box-shadow: none !important;
+    outline: none !important;
+    background-color: rgba(255, 255, 255, 0.1) !important; /* Fundo leve ao clicar */
+}
+
+#btnMenu:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+}
+
+/* ---------------------------------------------------
+   Comportamento dos elementos ao encolher o menu
+   --------------------------------------------------- */
+/* Esconde todos os textos */
+#menuLateral.recolhido .menu-texto {
+    display: none;
+}
+
+/* Centraliza os ícones dos links */
+#menuLateral.recolhido .nav-link {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+/* Centraliza o botão hambúrguer */
+.container-hamburguer {
+    display: flex;
+    justify-content: flex-start;
+    transition: justify-content 0.3s;
+}
+#menuLateral.recolhido .container-hamburguer {
+    justify-content: center;
+}
+
+/* Centraliza a Logo e impede o texto de quebrar linha */
+.container-logo {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    white-space: nowrap;
+    transition: justify-content 0.3s;
+}
+#menuLateral.recolhido .container-logo {
+    justify-content: center;
+}
+
+#menuLateral.recolhido .logo-img {
+    margin-right: 0 !important; /* Tira a margem da logo para ela ficar bem no meio */
+}

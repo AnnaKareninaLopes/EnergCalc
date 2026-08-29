@@ -1,0 +1,71 @@
+{% extends 'energcalc/base.html' %}
+{% load static %}
+
+{% block conteudo_raiz %}
+
+    <div class="container-fluid vh-100 p-0">
+        <div class="row g-0 h-100">
+
+            <div class="col-12 col-md-6 d-flex justify-content-center align-items-center p-4" style="background-color: var(--cor-primaria);">
+                <img src="{% static 'image/Azul-Nome-fundo.png' %}" alt="Logo do sistema com nome" class="img-fluid" style="max-width: 400px;">
+            </div>
+
+            <div class="col-12 col-md-6 d-flex flex-column justify-content-center align-items-center p-4" style="background-color: var(--cor-fundo-card);">
+
+                <div class="w-100" style="max-width: 400px;">
+                    <h1 class="mb-4 text-center fs-4">Entrar em EnergCalc</h1>
+
+                    <form action="{% url 'accounts:login' %}" method="post">
+                        {% csrf_token %}
+
+                        {% if form.errors %}
+                            <div class="alert alert-danger" role="alert">
+                                Usuário ou senha incorretos. Por favor, tente novamente.
+                            </div>
+                        {% endif %}
+
+                        <div class="mb-3">
+                            {{ form.username }}
+                        </div>
+
+                        <div class="input-group mb-4">
+                            {{ form.password }}
+                            <button class="btn btn-outline-secondary" type="button" onclick="toggleSenha('id_password', this)">
+                                👁
+                            </button>
+                        </div>
+
+                        <button type="submit" class="btn w-100 rounded-pill text-white py-2 mb-3" style="background-color: var(--cor-interacao);">
+                            Entrar
+                        </button>
+
+                        <div class="text-center mb-4">
+                            <a href="#" class="text-decoration-none" style="color: var(--cor-interacao);">
+                                Esqueceu sua senha?
+                            </a>
+                        </div>
+
+                        <a href="{% url 'accounts:create_account' %}" class="btn w-100 rounded-pill py-2 fw-semibold" style="border: 2px solid var(--cor-interacao); color: var(--cor-interacao);">
+                            Criar conta
+                        </a>
+                    </form>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleSenha(inputId, botao) {
+            const input = document.getElementById(inputId);
+            if (input.type === 'password') {
+                input.type = 'text';
+                botao.style.opacity = '1';
+            } else {
+                input.type = 'password';
+                botao.style.opacity = '0.7';
+            }
+        }
+    </script>
+
+{% endblock %}

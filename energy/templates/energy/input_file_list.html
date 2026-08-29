@@ -1,0 +1,546 @@
+{% extends "energcalc/system_base.html" %}
+
+{% block extra_css %}
+<style>
+    .table-hover tbody tr.input-file-row:hover > td {
+        background-color: rgba(37, 99, 235, 0.08);
+    }
+</style>
+{% endblock %}
+
+{% block conteudo_painel %}
+
+<div class="container py-4">
+
+    <div class="d-flex justify-content-between align-items-start mb-4">
+
+        <div>
+            <h1 class="fs-3 mb-1">
+                Contas de {{ company.name }}
+            </h1>
+
+            <p class="text-muted mb-0">
+                Arquivos enviados e contas inseridas manualmente.
+            </p>
+        </div>
+
+        <div class="d-flex gap-2">
+
+            <a
+                href="{% url 'energy:input_file_company_list' %}"
+                class="btn btn-outline-secondary rounded-pill px-4"
+            >
+                <i class="bi bi-arrow-left me-1"></i>
+                Voltar
+            </a>
+
+            <a
+                href="{% url 'energy:energy_bill_review_batch' company_id=company.id %}"
+                class="btn btn-outline-secondary rounded-pill px-4"
+            >
+                <i class="bi bi-list-check me-1"></i>
+                Revisar contas
+            </a>
+
+            <a
+                href="{% url 'energy:energy_bill_create_manual' %}?company={{ company.id }}"
+                class="btn btn-outline-primary rounded-pill px-4"
+            >
+                <i class="bi bi-pencil-square me-1"></i>
+                Inserir manualmente
+            </a>
+
+            <a
+                href="{% url 'energy:input_file_create' %}?company={{ company.id }}"
+                class="btn rounded-pill text-white px-4"
+                style="background-color: var(--cor-interacao);"
+            >
+                <i class="bi bi-upload me-1"></i>
+                Enviar contas
+            </a>
+
+        </div>
+    </div>
+
+    <form
+        id="batchProcessForm"
+        method="post"
+        action="{% url 'energy:input_file_process_batch' company_id=company.id %}"
+    >{% csrf_token %}</form>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+
+            {% if input_files or manual_bills %}
+
+                {% if input_files %}
+                    <div class="d-flex justify-content-end px-4 pt-3">
+                        <button
+                            type="submit"
+                            form="batchProcessForm"
+                            class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                        >
+                            <i class="bi bi-gear me-1"></i>
+                            Processar selecionados
+                        </button>
+                    </div>
+                {% endif %}
+
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle mb-0">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th class="py-3 ps-4" style="width: 1%;">
+                                    {% if input_files %}
+                                        <input
+                                            type="checkbox"
+                                            class="form-check-input"
+                                            id="selectAllInputFiles"
+                                            title="Selecionar todos"
+                                            onclick="document.querySelectorAll('.input-file-checkbox').forEach(function(cb){cb.checked = this.checked;}, this)"
+                                        >
+                                    {% endif %}
+                                </th>
+
+                                <th class="px-4 py-3">
+                                    Conta ou arquivo
+                                </th>
+
+                                <th class="py-3">
+                                    Origem
+                                </th>
+
+                                <th class="py-3">
+                                    Situação
+                                </th>
+
+                                <th class="py-3">
+                                    Cadastrado em
+                                </th>
+
+                                <th class="text-end px-4 py-3">
+                                    Ações
+                                </th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {# Arquivos PDF: uma linha por arquivo #}
+                            {% for input_file in input_files %}
+
+                                <tr
+                                    class="input-file-row"
+                                    style="cursor: pointer;"
+                                    onclick="if (!event.target.closest('a, button, input')) { const cb = this.querySelector('.input-file-checkbox'); cb.checked = !cb.checked; }"
+                                >
+
+                                    <td class="ps-4">
+                                        <input
+                                            type="checkbox"
+                                            name="input_file_ids"
+                                            value="{{ input_file.id }}"
+                                            form="batchProcessForm"
+                                            class="form-check-input input-file-checkbox"
+                                        >
+                                    </td>
+
+                                    <td class="px-4">
+
+                                        <i class="bi bi-file-earmark-pdf text-danger me-2"></i>
+
+                                        <span class="fw-semibold">
+                                            {{ input_file.original_name }}
+                                        </span>
+
+                                        {% if input_file.status == "processed" %}
+                                            <div class="small text-muted mt-1">
+                                                {{ input_file.energy_bills.count }}
+                                                conta{{ input_file.energy_bills.count|pluralize }}
+                                                extraída{{ input_file.energy_bills.count|pluralize }}
+                                            </div>
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td>
+                                        <span class="badge bg-primary">
+                                            <i class="bi bi-file-earmark-pdf me-1"></i>
+                                            PDF
+                                        </span>
+                                    </td>
+
+                                    <td>
+
+                                        {% if input_file.status == "pending" %}
+
+                                            <span class="badge bg-warning text-dark">
+                                                Pendente
+                                            </span>
+
+                                        {% elif input_file.status == "processed" %}
+
+                                            <span class="badge bg-success">
+                                                Processado
+                                            </span>
+
+                                        {% elif input_file.status == "error" %}
+
+                                            <span class="badge bg-danger">
+                                                Erro
+                                            </span>
+
+                                        {% else %}
+
+                                            <span class="badge bg-secondary">
+                                                {{ input_file.status }}
+                                            </span>
+
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td>
+                                        {{ input_file.created_at|date:"d/m/Y H:i" }}
+                                    </td>
+
+                                    <td class="text-end px-4">
+
+                                        <div class="d-inline-flex align-items-center gap-2">
+
+                                            <a
+                                                href="{% url 'energy:input_file_process' pk=input_file.id %}"
+                                                class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                                                title="Processar PDF"
+                                            >
+                                                <i class="bi bi-gear me-1"></i>
+
+                                                {% if input_file.status == "processed" %}
+                                                    Reprocessar
+                                                {% else %}
+                                                    Processar
+                                                {% endif %}
+                                            </a>
+
+                                            {% if input_file.status == "processed" %}
+
+                                                <a
+                                                    href="{% url 'energy:input_file_bills' pk=input_file.id %}"
+                                                    class="btn btn-sm btn-outline-success rounded-circle"
+                                                    title="Ver dados extraídos"
+                                                    aria-label="Ver dados extraídos"
+                                                >
+                                                    <i class="bi bi-card-list"></i>
+                                                </a>
+
+                                            {% endif %}
+
+                                            <a
+                                                href="{{ input_file.original_file.url }}"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="btn btn-sm btn-outline-secondary rounded-circle"
+                                                title="Abrir PDF"
+                                                aria-label="Abrir PDF"
+                                            >
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+
+                                            <button
+                                                type="button"
+                                                class="btn btn-sm btn-outline-danger rounded-circle"
+                                                title="Excluir arquivo"
+                                                aria-label="Excluir arquivo"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#deleteFileModal{{ input_file.id }}"
+                                            >
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+
+                                        </div>
+
+                                    </td>
+
+                                </tr>
+
+                                <div
+                                    class="modal fade"
+                                    id="deleteFileModal{{ input_file.id }}"
+                                    tabindex="-1"
+                                    aria-labelledby="deleteFileModalLabel{{ input_file.id }}"
+                                    aria-hidden="true"
+                                >
+                                    <div class="modal-dialog modal-dialog-centered">
+                                        <div class="modal-content border-0 shadow">
+
+                                            <div class="modal-header">
+                                                <h5
+                                                    class="modal-title"
+                                                    id="deleteFileModalLabel{{ input_file.id }}"
+                                                >
+                                                    Excluir arquivo
+                                                </h5>
+
+                                                <button
+                                                    type="button"
+                                                    class="btn-close"
+                                                    data-bs-dismiss="modal"
+                                                    aria-label="Fechar"
+                                                ></button>
+                                            </div>
+
+                                            <div class="modal-body">
+                                                <p class="mb-2">
+                                                    Tem certeza que deseja excluir este arquivo?
+                                                </p>
+
+                                                <p class="text-muted mb-0">
+                                                    <strong>
+                                                        {{ input_file.original_name }}
+                                                    </strong>
+                                                </p>
+
+                                                {% if input_file.energy_bills.exists %}
+                                                    <div class="alert alert-warning mt-3 mb-0">
+                                                        Arquivos que possuem dados processados
+                                                        relacionados não podem ser excluídos.
+                                                    </div>
+                                                {% endif %}
+                                            </div>
+
+                                            <div class="modal-footer">
+
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-outline-secondary rounded-pill px-4"
+                                                    data-bs-dismiss="modal"
+                                                >
+                                                    Cancelar
+                                                </button>
+
+                                                <form
+                                                    method="post"
+                                                    action="{% url 'energy:input_file_delete' pk=input_file.id %}"
+                                                >
+                                                    {% csrf_token %}
+
+                                                    <button
+                                                        type="submit"
+                                                        class="btn btn-danger rounded-pill px-4"
+                                                    >
+                                                        <i class="bi bi-trash me-1"></i>
+                                                        Excluir
+                                                    </button>
+                                                </form>
+
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                </div>
+
+                            {% endfor %}
+
+
+                            {# Contas inseridas manualmente #}
+                            {% for bill in manual_bills %}
+
+                                <tr>
+
+                                    <td class="ps-4"></td>
+
+                                    <td class="px-4">
+
+                                        <i class="bi bi-pencil-square text-primary me-2"></i>
+
+                                        <span class="fw-semibold">
+                                            Conta {{ bill.month|stringformat:"02d" }}/{{ bill.year }}
+                                        </span>
+
+                                        <div class="small text-muted mt-1">
+                                            1 conta cadastrada
+                                        </div>
+
+                                    </td>
+
+                                    <td>
+                                        <span class="badge bg-secondary">
+                                            <i class="bi bi-pencil-square me-1"></i>
+                                            Manual
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <span class="badge bg-success">
+                                            Cadastrada
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        {{ bill.created_at|date:"d/m/Y H:i" }}
+                                    </td>
+
+                                    <td class="text-end px-4">
+
+                                        <div class="d-inline-flex align-items-center gap-2">
+
+                                            <a
+                                                href="{% url 'energy:energy_bill_detail' pk=bill.id %}"
+                                                class="btn btn-sm btn-outline-success rounded-circle"
+                                                title="Ver dados"
+                                                aria-label="Ver dados"
+                                            >
+                                                <i class="bi bi-card-list"></i>
+                                            </a>
+
+                                            <button
+                                                type="button"
+                                                class="btn btn-sm btn-outline-danger rounded-circle"
+                                                title="Excluir conta"
+                                                aria-label="Excluir conta"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#deleteManualBillModal{{ bill.id }}"
+                                            >
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+
+                                        </div>
+
+                                    </td>
+
+                                </tr>
+
+                                <div
+                                    class="modal fade"
+                                    id="deleteManualBillModal{{ bill.id }}"
+                                    tabindex="-1"
+                                    aria-labelledby="deleteManualBillModalLabel{{ bill.id }}"
+                                    aria-hidden="true"
+                                >
+                                    <div class="modal-dialog modal-dialog-centered">
+                                        <div class="modal-content border-0 shadow">
+
+                                            <div class="modal-header">
+
+                                                <h5
+                                                    class="modal-title"
+                                                    id="deleteManualBillModalLabel{{ bill.id }}"
+                                                >
+                                                    Excluir conta
+                                                </h5>
+
+                                                <button
+                                                    type="button"
+                                                    class="btn-close"
+                                                    data-bs-dismiss="modal"
+                                                    aria-label="Fechar"
+                                                ></button>
+
+                                            </div>
+
+                                            <div class="modal-body">
+
+                                                <p class="mb-2">
+                                                    Tem certeza que deseja excluir esta conta?
+                                                </p>
+
+                                                <p class="text-muted mb-0">
+                                                    <strong>
+                                                        {{ bill.month|stringformat:"02d" }}/{{ bill.year }}
+                                                        — {{ bill.company.name }}
+                                                    </strong>
+                                                </p>
+
+                                                <div class="alert alert-warning mt-3 mb-0">
+                                                    Esta ação removerá os dados cadastrados manualmente.
+                                                </div>
+
+                                            </div>
+
+                                            <div class="modal-footer">
+
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-outline-secondary rounded-pill px-4"
+                                                    data-bs-dismiss="modal"
+                                                >
+                                                    Cancelar
+                                                </button>
+
+                                                <form
+                                                    method="post"
+                                                    action="{% url 'energy:energy_bill_delete_manual' pk=bill.id %}"
+                                                >
+                                                    {% csrf_token %}
+
+                                                    <button
+                                                        type="submit"
+                                                        class="btn btn-danger rounded-pill px-4"
+                                                    >
+                                                        <i class="bi bi-trash me-1"></i>
+                                                        Excluir
+                                                    </button>
+
+                                                </form>
+
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                </div>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <div class="text-center py-5">
+
+                    <i class="bi bi-lightning-charge fs-1 text-muted"></i>
+
+                    <h2 class="fs-5 mt-3">
+                        Nenhuma conta cadastrada
+                    </h2>
+
+                    <p class="text-muted">
+                        Envie uma conta em PDF ou insira os dados manualmente.
+                    </p>
+
+                    <div class="d-flex justify-content-center gap-2 mt-3">
+
+                        <a
+                            href="{% url 'energy:energy_bill_create_manual' %}?company={{ company.id }}"
+                            class="btn btn-outline-primary rounded-pill px-4"
+                        >
+                            <i class="bi bi-pencil-square me-1"></i>
+                            Inserir manualmente
+                        </a>
+
+                        <a
+                            href="{% url 'energy:input_file_create' %}?company={{ company.id }}"
+                            class="btn rounded-pill text-white px-4"
+                            style="background-color: var(--cor-interacao);"
+                        >
+                            <i class="bi bi-upload me-1"></i>
+                            Enviar PDF
+                        </a>
+
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

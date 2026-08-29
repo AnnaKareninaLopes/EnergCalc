@@ -1,0 +1,223 @@
+from django import forms
+from django.forms import modelformset_factory
+
+from companies.models import Company
+from .models import EnergyBill
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault(
+            "widget",
+            MultipleFileInput(
+                attrs={
+                    "accept": "application/pdf,.pdf",
+                    "class": "form-control",
+                }
+            ),
+        )
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single_file_clean = super().clean
+
+        if isinstance(data, (list, tuple)):
+            result = [
+                single_file_clean(file, initial)
+                for file in data
+            ]
+        else:
+            result = [single_file_clean(data, initial)]
+
+        return result
+
+
+class InputFileForm(forms.Form):
+    company = forms.ModelChoiceField(
+        label="Empresa",
+        queryset=Company.objects.none(),
+        required=True,
+        widget=forms.Select(
+            attrs={
+                "class": "form-select",
+            }
+        ),
+    )
+
+    original_files = MultipleFileField(
+        label="Contas de energia",
+        required=True,
+        help_text="Selecione um ou mais arquivos PDF.",
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        if user is not None:
+            self.fields["company"].queryset = Company.objects.filter(
+                owner=user,
+                is_active=True,
+            ).order_by("name")
+
+    def clean_original_files(self):
+        files = self.cleaned_data["original_files"]
+
+        for uploaded_file in files:
+            if uploaded_file.content_type != "application/pdf":
+                raise forms.ValidationError(
+                    f'O arquivo "{uploaded_file.name}" não é um PDF válido.'
+                )
+
+            if uploaded_file.size > 10 * 1024 * 1024:
+                raise forms.ValidationError(
+                    f'O arquivo "{uploaded_file.name}" ultrapassa o limite de 10 MB.'
+                )
+
+        return files
+
+
+class EnergyBillForm(forms.ModelForm):
+    class Meta:
+        model = EnergyBill
+        fields = [
+            "month",
+            "year",
+            "tariff_type",
+            "demand_with_icms_kw",
+            "demand_with_icms_unit_price",
+            "demand_without_icms_kw",
+            "demand_without_icms_unit_price",
+            "icms_tax_rate",
+            "contracted_demand",
+        ]
+
+        widgets = {
+            "month": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                    "min": 1,
+                    "max": 12,
+                }
+            ),
+            "year": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                }
+            ),
+            "tariff_type": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                }
+            ),
+            "demand_with_icms_kw": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                }
+            ),
+            "demand_with_icms_unit_price": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                    "step": "0.000000001",
+                }
+            ),
+            "demand_without_icms_kw": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                }
+            ),
+            "demand_without_icms_unit_price": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                    "step": "0.000000001",
+                }
+            ),
+            "icms_tax_rate": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                    "step": "0.01",
+                }
+            ),
+            "contracted_demand": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                }
+            ),
+        }
+
+
+class EnergyBillReviewForm(EnergyBillForm):
+    class Meta(EnergyBillForm.Meta):
+        widgets = {
+            **EnergyBillForm.Meta.widgets,
+            "month": forms.HiddenInput(),
+            "year": forms.HiddenInput(),
+        }
+
+
+EnergyBillFormSet = modelformset_factory(
+    EnergyBill,
+    form=EnergyBillReviewForm,
+    extra=0,
+)
+
+
+class EnergyBillManualForm(EnergyBillForm):
+    company = forms.ModelChoiceField(
+        queryset=Company.objects.none(),
+        label="Empresa",
+        required=True,
+        widget=forms.Select(
+            attrs={
+                "class": "form-select",
+            }
+        ),
+    )
+
+    class Meta(EnergyBillForm.Meta):
+        fields = [
+            "company",
+            *EnergyBillForm.Meta.fields,
+        ]
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        if user:
+            self.fields["company"].queryset = (
+                Company.objects
+                .filter(
+                    owner=user,
+                    is_active=True,
+                )
+                .order_by("name")
+            )
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        company = cleaned_data.get("company")
+        month = cleaned_data.get("month")
+        year = cleaned_data.get("year")
+
+        if not company or not month or not year:
+            return cleaned_data
+
+        if EnergyBill.objects.filter(
+                company=company,
+                month=month,
+                year=year,
+        ).exists():
+            raise forms.ValidationError(
+                f"Já existe uma conta cadastrada para "
+                f"{company.name} no período "
+                f"{month:02d}/{year}."
+            )
+
+        return cleaned_data
+
+    def validate_constraints(self):
+        pass

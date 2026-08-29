@@ -1,0 +1,258 @@
+{% extends "energcalc/system_base.html" %}
+
+{% block conteudo_painel %}
+
+    <div class="container py-4">
+
+        <div class="d-flex justify-content-between align-items-start mb-4">
+
+            <div>
+                <h1 class="fs-3 mb-1">
+                    Empresas
+                </h1>
+
+                <p class="text-muted mb-0">
+                    Gerencie as empresas cadastradas.
+                </p>
+            </div>
+
+            <a
+                href="{% url 'companies:create_company' %}"
+                class="btn rounded-pill text-white px-4"
+                style="background-color: var(--cor-interacao);"
+            >
+                <i class="bi bi-plus-lg me-1"></i>
+                Nova empresa
+            </a>
+
+        </div>
+
+        {% if messages %}
+            <div
+                id="messages-container"
+                class="position-fixed top-0 end-0 p-3"
+                style="z-index: 1080;"
+            >
+                {% for message in messages %}
+                    <div
+                        class="alert alert-success alert-dismissible fade show shadow-sm mb-2"
+                        role="alert"
+                    >
+                        <i class="bi bi-check-circle-fill me-2"></i>
+
+                        {{ message }}
+
+                        <button
+                            type="button"
+                            class="btn-close"
+                            data-bs-dismiss="alert"
+                            aria-label="Fechar"
+                        ></button>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% if companies %}
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-0">
+
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+
+                            <thead>
+                                <tr>
+                                    <th class="px-4 py-3">
+                                        Empresa
+                                    </th>
+
+                                    <th class="py-3">
+                                        Cidade
+                                    </th>
+
+                                    <th class="py-3">
+                                        Estado
+                                    </th>
+
+                                    <th class="py-3">
+                                        CEP
+                                    </th>
+
+                                    <th class="py-3">
+                                        Status
+                                    </th>
+
+                                    <th class="px-4 py-3 text-end">
+                                        Ações
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {% for company in companies %}
+
+                                    <tr
+                                        class="{% if not company.is_active %}text-muted{% endif %}"
+                                    >
+                                        <td class="px-4 py-3">
+                                            <div class="d-flex align-items-center">
+
+                                                <div
+                                                    class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                                                    style="
+                                                        width: 38px;
+                                                        height: 38px;
+                                                        background-color: rgba(0, 123, 255, 0.08);
+                                                        color: var(--cor-interacao);
+                                                    "
+                                                >
+                                                    <i class="bi bi-building"></i>
+                                                </div>
+
+                                                <span class="fw-semibold">
+                                                    {{ company.name }}
+                                                </span>
+
+                                            </div>
+                                        </td>
+
+                                        <td class="py-3">
+                                            {{ company.city }}
+                                        </td>
+
+                                        <td class="py-3">
+                                            {{ company.state }}
+                                        </td>
+
+                                        <td class="py-3">
+                                            {{ company.zipcode|slice:":5" }}-{{ company.zipcode|slice:"5:" }}
+                                        </td>
+
+                                        <td class="py-3">
+                                            {% if company.is_active %}
+                                                <span class="badge rounded-pill bg-success">
+                                                    Ativa
+                                                </span>
+                                            {% else %}
+                                                <span class="badge rounded-pill bg-secondary">
+                                                    Inativa
+                                                </span>
+                                            {% endif %}
+                                        </td>
+
+                                        <td class="px-4 py-3 text-end text-nowrap">
+
+                                            <a
+                                                href="{% url 'companies:company_detail' company.id %}"
+                                                class="btn btn-sm btn-outline-primary rounded-circle me-1"
+                                                title="Visualizar empresa"
+                                                aria-label="Visualizar empresa"
+                                                style="width: 34px; height: 34px;"
+                                            >
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+
+                                            <a
+                                                href="{% url 'companies:company_update' company.id %}"
+                                                class="btn btn-sm btn-outline-warning rounded-circle me-1"
+                                                title="Editar empresa"
+                                                aria-label="Editar empresa"
+                                                style="width: 34px; height: 34px;"
+                                            >
+                                                <i class="bi bi-pencil-square"></i>
+                                            </a>
+
+                                            <form
+                                                method="post"
+                                                action="{% url 'companies:company_toggle_status' company.id %}"
+                                                class="d-inline company-status-form"
+                                                data-company-name="{{ company.name }}"
+                                                data-company-active="{{ company.is_active|yesno:'true,false' }}"
+                                            >
+                                                {% csrf_token %}
+
+                                                {% if company.is_active %}
+                                                    <button
+                                                        type="submit"
+                                                        class="btn btn-sm btn-outline-danger rounded-circle"
+                                                        title="Inativar empresa"
+                                                        aria-label="Inativar empresa"
+                                                        style="width: 34px; height: 34px;"
+                                                    >
+                                                        <i class="bi bi-slash-circle"></i>
+                                                    </button>
+                                                {% else %}
+                                                    <button
+                                                        type="submit"
+                                                        class="btn btn-sm btn-outline-success rounded-circle"
+                                                        title="Ativar empresa"
+                                                        aria-label="Ativar empresa"
+                                                        style="width: 34px; height: 34px;"
+                                                    >
+                                                        <i class="bi bi-check-circle"></i>
+                                                    </button>
+                                                {% endif %}
+                                            </form>
+
+                                        </td>
+                                    </tr>
+
+                                {% endfor %}
+                            </tbody>
+
+                        </table>
+                    </div>
+
+                </div>
+            </div>
+
+        {% else %}
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-5 text-center">
+
+                    <i class="bi bi-building fs-1 text-muted"></i>
+
+                    <h2 class="fs-5 mt-3">
+                        Nenhuma empresa cadastrada
+                    </h2>
+
+                    <p class="text-muted">
+                        Cadastre a primeira empresa para iniciar
+                        os cálculos de demanda.
+                    </p>
+
+                    <a
+                        href="{% url 'companies:create_company' %}"
+                        class="btn rounded-pill text-white px-4"
+                        style="background-color: var(--cor-interacao);"
+                    >
+                        Cadastrar empresa
+                    </a>
+
+                </div>
+            </div>
+
+        {% endif %}
+
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const alerts = document.querySelectorAll(
+                "#messages-container .alert"
+            );
+
+            alerts.forEach(function (alertElement) {
+                setTimeout(function () {
+                    const bootstrapAlert =
+                        bootstrap.Alert.getOrCreateInstance(alertElement);
+
+                    bootstrapAlert.close();
+                }, 3000);
+            });
+        });
+    </script>
+
+{% endblock %}

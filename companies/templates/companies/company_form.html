@@ -1,0 +1,342 @@
+{% extends "energcalc/system_base.html" %}
+
+{% block conteudo_painel %}
+
+<div class="container py-4">
+
+    <div class="d-flex justify-content-between align-items-start mb-4">
+
+        <div>
+
+            <h1 class="fs-3 mb-1">
+
+                {% if is_editing %}
+                    Editar empresa
+                {% else %}
+                    Nova empresa
+                {% endif %}
+
+            </h1>
+
+            <p class="text-muted mb-0">
+
+                {% if is_editing %}
+                    Atualize os dados da empresa.
+                {% else %}
+                    Cadastre uma nova empresa para começar os cálculos.
+                {% endif %}
+
+            </p>
+
+        </div>
+
+    </div>
+
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-body p-4">
+
+            <form method="post" novalidate>
+
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+
+                        {{ form.non_field_errors }}
+
+                    </div>
+                {% endif %}
+
+                <div class="row g-3">
+
+                    <div class="col-12">
+
+                        <label
+                            class="form-label"
+                            for="{{ form.name.id_for_label }}"
+                        >
+                            Nome da empresa
+                        </label>
+
+                        {{ form.name }}
+
+                        {% if form.name.errors %}
+                            <div class="text-danger small mt-1">
+
+                                {{ form.name.errors }}
+
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="col-md-3">
+
+                        <label
+                            class="form-label"
+                            for="{{ form.zipcode.id_for_label }}"
+                        >
+                            CEP
+                        </label>
+
+                        {{ form.zipcode }}
+
+                        {% if form.zipcode.errors %}
+                            <div class="text-danger small mt-1">
+
+                                {{ form.zipcode.errors }}
+
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="col-md-7">
+
+                        <label
+                            class="form-label"
+                            for="{{ form.street.id_for_label }}"
+                        >
+                            Logradouro
+                        </label>
+
+                        {{ form.street }}
+
+                        {% if form.street.errors %}
+                            <div class="text-danger small mt-1">
+
+                                {{ form.street.errors }}
+
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="col-md-2">
+
+                        <label
+                            class="form-label"
+                            for="{{ form.number.id_for_label }}"
+                        >
+                            Número
+                        </label>
+
+                        {{ form.number }}
+
+                        {% if form.number.errors %}
+                            <div class="text-danger small mt-1">
+
+                                {{ form.number.errors }}
+
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <label
+                            class="form-label"
+                            for="{{ form.complement.id_for_label }}"
+                        >
+                            Complemento
+                        </label>
+
+                        {{ form.complement }}
+
+                        {% if form.complement.errors %}
+                            <div class="text-danger small mt-1">
+
+                                {{ form.complement.errors }}
+
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <label
+                            class="form-label"
+                            for="{{ form.neighborhood.id_for_label }}"
+                        >
+                            Bairro
+                        </label>
+
+                        {{ form.neighborhood }}
+
+                        {% if form.neighborhood.errors %}
+                            <div class="text-danger small mt-1">
+
+                                {{ form.neighborhood.errors }}
+
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="col-md-5">
+
+                        <label
+                            class="form-label"
+                            for="{{ form.city.id_for_label }}"
+                        >
+                            Cidade
+                        </label>
+
+                        {{ form.city }}
+
+                        {% if form.city.errors %}
+                            <div class="text-danger small mt-1">
+
+                                {{ form.city.errors }}
+
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="col-md-3">
+
+                        <label
+                            class="form-label"
+                            for="{{ form.state.id_for_label }}"
+                        >
+                            Estado
+                        </label>
+
+                        {{ form.state }}
+
+                        {% if form.state.errors %}
+                            <div class="text-danger small mt-1">
+
+                                {{ form.state.errors }}
+
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="col-md-4">
+
+                        <label
+                            class="form-label"
+                            for="{{ form.country.id_for_label }}"
+                        >
+                            País
+                        </label>
+
+                        {{ form.country }}
+
+                        {% if form.country.errors %}
+                            <div class="text-danger small mt-1">
+
+                                {{ form.country.errors }}
+
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+                <hr class="my-4">
+
+                <div class="d-flex justify-content-end gap-2">
+
+                    {% if is_editing %}
+
+                        <a
+                            href="{% url 'companies:company_detail' company.id %}"
+                            class="btn btn-outline-secondary rounded-pill px-4"
+                        >
+                            Cancelar
+                        </a>
+
+                    {% else %}
+
+                        <a
+                            href="{% url 'companies:company_list' %}"
+                            class="btn btn-outline-secondary rounded-pill px-4"
+                        >
+                            Cancelar
+                        </a>
+
+                    {% endif %}
+
+                    <button
+                        type="submit"
+                        class="btn rounded-pill text-white px-4"
+                        style="background-color: var(--cor-interacao);"
+                    >
+
+                        <i class="bi bi-check-lg me-1"></i>
+
+                        {% if is_editing %}
+                            Salvar alterações
+                        {% else %}
+                            Cadastrar empresa
+                        {% endif %}
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+    <script>
+document.addEventListener("DOMContentLoaded", function () {
+    const cepInput = document.getElementById("id_zipcode");
+    const streetInput = document.getElementById("id_street");
+    const neighborhoodInput = document.getElementById("id_neighborhood");
+    const cityInput = document.getElementById("id_city");
+    const stateInput = document.getElementById("id_state");
+    const countryInput = document.getElementById("id_country");
+
+    cepInput.addEventListener("blur", async function () {
+        const cep = cepInput.value.replace(/\D/g, "");
+
+        if (cep.length !== 8) {
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                `https://viacep.com.br/ws/${cep}/json/`
+            );
+
+            if (!response.ok) {
+                throw new Error("Erro ao consultar CEP.");
+            }
+
+            const dados = await response.json();
+
+            if (dados.erro) {
+                alert("CEP não encontrado.");
+                return;
+            }
+
+            streetInput.value = dados.logradouro || "";
+            neighborhoodInput.value = dados.bairro || "";
+            cityInput.value = dados.localidade || "";
+            stateInput.value = dados.uf || "";
+            countryInput.value = "Brasil";
+
+            document.getElementById("id_number").focus();
+
+        } catch (error) {
+            console.error("Erro ao consultar CEP:", error);
+            alert("Não foi possível consultar o CEP.");
+        }
+    });
+});
+</script>
+
+{% endblock %}

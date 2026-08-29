@@ -1,0 +1,614 @@
+{% extends "energcalc/system_base.html" %}
+{% load static %}
+
+{% block extra_css %}
+    <link
+        rel="stylesheet"
+        href="{% static 'analysis/css/result_detail.css' %}"
+    >
+{% endblock %}
+
+{% block conteudo_painel %}
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between align-items-start mb-4">
+
+        <div>
+            <h1 class="fs-3 mb-1">
+                Resultado do cálculo
+            </h1>
+
+            <p class="text-muted mb-0">
+                {{ result.company.name }}
+                —
+                {{ result.description|default:"Sem descrição" }}
+            </p>
+        </div>
+
+        <div class="d-flex gap-2 d-print-none">
+
+            <a
+                href="{% url 'analysis:result_list' %}"
+                class="btn btn-outline-secondary rounded-pill px-4"
+                >
+                <i class="bi bi-arrow-left me-1"></i>
+                Voltar
+            </a>
+
+            <button
+                type="button"
+                class="btn btn-outline-secondary rounded-pill px-4"
+                onclick="window.print()"
+            >
+                <i class="bi bi-printer me-1"></i>
+                Imprimir / Salvar PDF
+            </button>
+
+            <a
+                href="{% url 'analysis:calculation_create' %}?company={{ result.company.id }}"
+                class="btn btn-outline-primary rounded-pill px-4"
+            >
+                <i class="bi bi-calculator me-1"></i>
+                Novo cálculo
+            </a>
+
+        </div>
+
+    </div>
+
+    <div class="row g-4 mb-4">
+
+        <div class="col-12 col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+
+                    <div class="text-muted small mb-2">
+                        Demanda ótima
+                    </div>
+
+                    <div class="fs-2 fw-semibold">
+                        {{ result.optimal_demand }} kW
+                    </div>
+
+                    <div class="text-muted small mt-2">
+                        Contratação única recomendada
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+
+                    <div class="text-muted small mb-2">
+                        Economia estimada
+                    </div>
+
+                    <div class="fs-2 fw-semibold text-success">
+                        R$ {{ result.absolute_economy|floatformat:2 }}
+                    </div>
+
+                    <div class="text-success small mt-2">
+                        {{ result.relative_economy|floatformat:2 }}%
+                        de economia
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+
+                    <div class="text-muted small mb-2">
+                        Períodos analisados
+                    </div>
+
+                    <div class="fs-2 fw-semibold">
+                        {{ result.result_per_period.count }}
+                    </div>
+
+                    <div class="text-muted small mt-2">
+                        contas de energia selecionadas
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-header bg-white border-0 p-4 pb-0 d-flex justify-content-between align-items-start">
+
+            <div>
+                <h2 class="fs-5 mb-1">
+                    Comparação de demandas
+                </h2>
+
+                <p class="text-muted small mb-0">
+                    Demanda medida, contratação atual e contratação recomendada.
+                </p>
+            </div>
+
+            <button
+                type="button"
+                id="downloadChartBtn"
+                class="btn btn-sm btn-outline-secondary rounded-pill px-3 d-print-none"
+            >
+                <i class="bi bi-image me-1"></i>
+                Baixar imagem
+            </button>
+
+        </div>
+
+        <div class="card-body p-4">
+
+            <div class="chart-print-container">
+                <canvas id="demandChart"></canvas>
+            </div>
+
+        </div>
+    </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-header bg-white border-0 p-4 pb-0 d-flex justify-content-between align-items-start">
+
+                <div>
+                    <h2 class="fs-5 mb-1">
+                        Comparação de custos
+                    </h2>
+
+                    <p class="text-muted small mb-0">
+                        Cenário atual comparado à contratação recomendada.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    id="downloadCostTableBtn"
+                    class="btn btn-sm btn-outline-secondary rounded-pill px-3 d-print-none"
+                >
+                    <i class="bi bi-image me-1"></i>
+                    Baixar imagem
+                </button>
+
+            </div>
+
+        <div class="card-body p-4">
+
+            <div class="table-responsive" id="costComparisonTable">
+
+                <table class="table align-middle mb-0">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>Cenário</th>
+                            <th>Demanda</th>
+                            <th>Custo total</th>
+                            <th>Custo com multas</th>
+                            <th>Economia</th>
+                            <th>Economia (%)</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        <tr>
+                            <td>
+                                <span class="fw-semibold">
+                                    Contratação atual
+                                </span>
+                            </td>
+
+                            <td>
+                                {{ actual_contracted_demands|last|default:"—" }} kW
+                            </td>
+
+                            <td>
+                                R$ {{ result.actual_total_cost|floatformat:2 }}
+                            </td>
+
+                            <td>
+                                R$ {{ result.actual_penalty_cost|floatformat:2 }}
+                            </td>
+
+                            <td>—</td>
+
+                            <td>—</td>
+                        </tr>
+
+                        <tr>
+                            <td>
+                                <span class="fw-semibold text-success">
+                                    Contratação otimizada
+                                </span>
+                            </td>
+
+                            <td class="text-success fw-semibold">
+                                {{ result.optimal_demand }} kW
+                            </td>
+
+                            <td class="text-success fw-semibold">
+                                R$ {{ result.optimal_total_cost|floatformat:2 }}
+                            </td>
+
+                            <td>
+                                R$ {{ result.optimal_penalty_cost|floatformat:2 }}
+                            </td>
+
+                            <td class="text-success fw-semibold">
+                                R$ {{ result.absolute_economy|floatformat:2 }}
+                            </td>
+
+                            <td class="text-success fw-semibold">
+                                {{ result.relative_economy|floatformat:2 }}%
+                            </td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-header bg-white border-0 p-4 pb-0">
+
+            <h2 class="fs-5 mb-1">
+                Períodos utilizados
+            </h2>
+
+            <p class="text-muted small mb-0">
+                Contas consideradas na execução do modelo.
+            </p>
+
+        </div>
+
+        <div class="card-body p-0 pt-3">
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle mb-0">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th class="px-4">Período</th>
+                            <th>Mês/ano</th>
+                            <th>Demanda medida</th>
+                            <th>Demanda contratada</th>
+                            <th>Origem</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for item in result.result_per_period.all %}
+
+                            <tr>
+                                <td class="px-4">
+                                    {{ item.period }}
+                                </td>
+
+                                <td class="fw-semibold">
+                                    {% if item.month_used and item.year_used %}
+                                        {{ item.month_used|stringformat:"02d" }}/{{ item.year_used }}
+                                    {% else %}
+                                        Período não disponível
+                                    {% endif %}
+                                </td>
+
+                                <td>
+                                    {{ item.measured_demand_used|default:"—" }}
+                                    kW
+                                </td>
+
+                                <td>
+                                    {{ item.contracted_demand_used|default:"—" }}
+                                    kW
+                                </td>
+
+                                <td>
+                                    {% if item.source_used == "manual" %}
+
+                                        <span class="badge bg-primary">
+                                            Manual
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="badge bg-danger">
+                                            PDF
+                                        </span>
+
+                                    {% endif %}
+                                </td>
+                            </tr>
+
+                        {% empty %}
+
+                            <tr>
+                                <td
+                                    colspan="5"
+                                    class="text-center text-muted py-4"
+                                >
+                                    Nenhum período associado ao resultado.
+                                </td>
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-body p-4">
+
+            <h2 class="fs-5 mb-3">
+                Informações do modelo
+            </h2>
+
+            <div class="row g-3">
+
+                <div class="col-12 col-md-3">
+                    <div class="text-muted small">
+                        Modelo
+                    </div>
+
+                    <div class="fw-semibold">
+                        {{ result.mathematical_model.name_model }}
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-2">
+                    <div class="text-muted small">
+                        Versão
+                    </div>
+
+                    <div class="fw-semibold">
+                        {{ result.mathematical_model.version }}
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-2">
+                    <div class="text-muted small">
+                        Tolerância
+                    </div>
+
+                    <div class="fw-semibold">
+                        {{ result.mathematical_model.epsilon }}
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-2">
+                    <div class="text-muted small">
+                        Fator de penalização
+                    </div>
+
+                    <div class="fw-semibold">
+                        {{ result.mathematical_model.penalty_factor }}
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-3">
+                    <div class="text-muted small">
+                        Executado em
+                    </div>
+
+                    <div class="fw-semibold">
+                        {{ result.created_at|date:"d/m/Y H:i" }}
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+    {{ chart_labels|json_script:"chart-labels" }}
+    {{ measured_demands|json_script:"measured-demands" }}
+    {{ actual_contracted_demands|json_script:"actual-contracted-demands" }}
+    {{ optimal_demands|json_script:"optimal-demands" }}
+    {{ penalty_limits|json_script:"penalty-limits" }}
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const canvas = document.getElementById("demandChart");
+
+            if (!canvas) {
+                return;
+            }
+
+            const labels = JSON.parse(
+                document.getElementById("chart-labels").textContent
+            );
+
+            const measuredDemands = JSON.parse(
+                document.getElementById("measured-demands").textContent
+            );
+
+            const actualContractedDemands = JSON.parse(
+                document.getElementById(
+                    "actual-contracted-demands"
+                ).textContent
+            );
+
+            const optimalDemands = JSON.parse(
+                document.getElementById("optimal-demands").textContent
+            );
+
+            const penaltyLimits = JSON.parse(
+                document.getElementById("penalty-limits").textContent
+            );
+
+            const demandChart = new Chart(canvas, {
+                type: "bar",
+
+                data: {
+                    labels: labels,
+
+                    datasets: [
+                        {
+                            type: "bar",
+                            label: "Demanda medida",
+                            data: measuredDemands,
+                            backgroundColor: "rgba(54, 162, 235, 0.55)",
+                            borderColor: "rgb(54, 162, 235)",
+                            borderWidth: 1,
+                        },
+                        {
+                            type: "line",
+                            label: "Demanda contratada atual",
+                            data: actualContractedDemands,
+                            borderColor: "rgb(25, 135, 84)",
+                            backgroundColor: "rgb(25, 135, 84)",
+                            borderWidth: 2,
+                            pointRadius: 4,
+                            tension: 0.2,
+                        },
+                        {
+                            type: "line",
+                            label: "Demanda ótima",
+                            data: optimalDemands,
+                            borderColor: "rgb(220, 53, 69)",
+                            backgroundColor: "rgb(220, 53, 69)",
+                            borderWidth: 2,
+                            pointRadius: 0,
+                        },
+                        {
+                            type: "line",
+                            label: "Limite para multa",
+                            data: penaltyLimits,
+                            borderColor: "rgb(33, 37, 41)",
+                            backgroundColor: "rgb(33, 37, 41)",
+                            borderWidth: 2,
+                            borderDash: [8, 5],
+                            pointRadius: 0,
+                        },
+                    ],
+                },
+
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+
+                    interaction: {
+                        mode: "index",
+                        intersect: false,
+                    },
+
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+
+                            title: {
+                                display: true,
+                                text: "Demanda (kW)",
+                            },
+                        },
+
+                        x: {
+                            title: {
+                                display: true,
+                                text: "Período",
+                            },
+                        },
+                    },
+
+                    plugins: {
+                        legend: {
+                            position: "bottom",
+                        },
+
+                        tooltip: {
+                            enabled: false,
+                        },
+                    },
+                },
+
+                plugins: [
+                    {
+                        id: "whiteBackground",
+                        beforeDraw: function (chart) {
+                            const ctx = chart.canvas.getContext("2d");
+                            ctx.save();
+                            ctx.globalCompositeOperation = "destination-over";
+                            ctx.fillStyle = "white";
+                            ctx.fillRect(0, 0, chart.width, chart.height);
+                            ctx.restore();
+                        },
+                    },
+                ],
+            });
+
+            // Avisa o Chart.js para recalcular o tamanho do gráfico
+            // quando o CSS de impressão muda o tamanho do container,
+            // e para voltar ao tamanho normal depois de imprimir.
+            window.addEventListener("beforeprint", function () {
+                setTimeout(function () {
+                    demandChart.resize();
+                }, 100);
+            });
+
+            window.addEventListener("afterprint", function () {
+                demandChart.resize();
+            });
+
+            const downloadButton = document.getElementById("downloadChartBtn");
+
+            if (downloadButton) {
+                downloadButton.addEventListener("click", function () {
+                    const link = document.createElement("a");
+                    link.href = demandChart.toBase64Image("image/png", 1);
+                    link.download = "{{ result.company.name|slugify }}-demanda.png";
+                    link.click();
+                });
+            }
+
+            const downloadTableButton = document.getElementById(
+                "downloadCostTableBtn"
+            );
+
+            if (downloadTableButton) {
+                downloadTableButton.addEventListener("click", function () {
+                    const tableContainer = document.getElementById(
+                        "costComparisonTable"
+                    );
+
+                    html2canvas(tableContainer, {
+                        backgroundColor: "#ffffff",
+                        scale: 2,
+                    }).then(function (canvas) {
+                        const link = document.createElement("a");
+                        link.href = canvas.toDataURL("image/png", 1);
+                        link.download = "{{ result.company.name|slugify }}-custos.png";
+                        link.click();
+                    });
+                });
+            }
+        });
+    </script>
+
+{% endblock %}

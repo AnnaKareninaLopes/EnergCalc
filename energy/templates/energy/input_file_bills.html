@@ -1,0 +1,229 @@
+{% extends "energcalc/system_base.html" %}
+
+{% block conteudo_painel %}
+
+<div class="container py-4">
+
+    <div class="d-flex justify-content-between align-items-start mb-4">
+
+        <div>
+            <h1 class="fs-3 mb-1">
+                Dados extraídos
+            </h1>
+
+            {% if input_file %}
+                <p class="text-muted mb-0">
+                    {{ input_file.original_name }}
+                </p>
+            {% else %}
+                <p class="text-muted mb-0">
+                    Conta inserida manualmente
+                </p>
+            {% endif %}
+
+            <p class="text-muted small mb-0">
+                Empresa: {{ company.name }}
+            </p>
+        </div>
+
+        <div class="d-flex gap-2">
+
+            <a
+                href="{% url 'energy:input_file_list' company_id=company.id %}"
+                class="btn btn-outline-secondary rounded-pill px-4"
+            >
+                <i class="bi bi-arrow-left me-1"></i>
+                Voltar
+            </a>
+
+            {% if input_file %}
+                <a
+                    href="{{ input_file.original_file.url }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn btn-outline-primary rounded-pill px-4"
+                >
+                    <i class="bi bi-file-earmark-pdf me-1"></i>
+                    Ver PDF
+                </a>
+            {% endif %}
+
+        </div>
+    </div>
+
+
+    {% if energy_bills %}
+
+        {% for bill in energy_bills %}
+
+            <div class="card border-0 shadow-sm mb-4">
+
+                <div class="card-header bg-white py-3">
+
+                    <div class="d-flex justify-content-between align-items-center">
+
+                        <div>
+                            <h2 class="fs-5 mb-0">
+                                Conta {{ bill.month|stringformat:"02d" }}/{{ bill.year }}
+                            </h2>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-2">
+
+                            {% if bill.source == "manual" %}
+                                <span class="badge bg-secondary">
+                                    <i class="bi bi-pencil-square me-1"></i>
+                                    Inserida manualmente
+                                </span>
+                            {% else %}
+                                <span class="badge bg-success">
+                                    Processada
+                                </span>
+                            {% endif %}
+
+                            <a
+                                href="{% url 'energy:energy_bill_update' pk=bill.id %}"
+                                class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                            >
+                                <i class="bi bi-pencil me-1"></i>
+                                Editar
+                            </a>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="card-body p-4">
+
+                    <div class="row g-4">
+
+                        <div class="col-md-4">
+                            <div class="text-muted small">
+                                Modalidade tarifária
+                            </div>
+
+                            <div class="fw-semibold">
+                                {{ bill.tariff_type }}
+                            </div>
+                        </div>
+
+
+                        <div class="col-md-4">
+                            <div class="text-muted small">
+                                Demanda contratada
+                            </div>
+
+                            <div class="fw-semibold">
+                                {{ bill.contracted_demand }} kW
+                            </div>
+                        </div>
+
+
+                        <div class="col-md-4">
+                            <div class="text-muted small">
+                                Alíquota ICMS
+                            </div>
+
+                            <div class="fw-semibold">
+                                {{ bill.icms_tax_rate }}%
+                            </div>
+                        </div>
+
+
+                        <div class="col-12">
+                            <hr class="my-1">
+                        </div>
+
+
+                        <div class="col-md-6">
+
+                            <h3 class="fs-6 mb-3">
+                                Demanda com ICMS
+                            </h3>
+
+                            <div class="mb-3">
+                                <div class="text-muted small">
+                                    Demanda
+                                </div>
+
+                                <div class="fw-semibold">
+                                    {{ bill.demand_with_icms_kw }} kW
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="text-muted small">
+                                    Preço unitário
+                                </div>
+
+                                <div class="fw-semibold">
+                                    R$ {{ bill.demand_with_icms_unit_price }}
+                                </div>
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-md-6">
+
+                            <h3 class="fs-6 mb-3">
+                                Demanda sem ICMS
+                            </h3>
+
+                            <div class="mb-3">
+                                <div class="text-muted small">
+                                    Demanda
+                                </div>
+
+                                <div class="fw-semibold">
+                                    {{ bill.demand_without_icms_kw }} kW
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="text-muted small">
+                                    Preço unitário
+                                </div>
+
+                                <div class="fw-semibold">
+                                    R$ {{ bill.demand_without_icms_unit_price }}
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        {% endfor %}
+
+    {% else %}
+
+        <div class="card border-0 shadow-sm">
+
+            <div class="card-body text-center py-5">
+
+                <i class="bi bi-exclamation-circle fs-1 text-muted"></i>
+
+                <h2 class="fs-5 mt-3">
+                    Nenhum dado encontrado
+                </h2>
+
+                <p class="text-muted mb-0">
+                    Este arquivo ainda não possui contas processadas.
+                </p>
+
+            </div>
+
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,604 @@
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.db.models import Count
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+
+from companies.models import Company
+
+from .forms import (
+    InputFileForm,
+    EnergyBillForm,
+    EnergyBillFormSet,
+    EnergyBillManualForm,
+)
+from .models import InputFile, EnergyBill
+
+from energy.service.pdf_extraction import (
+    extrair_dados_pdf,
+)
+
+from energy.service.data_processing import (
+    processar_dados_extraidos,
+    dados_para_energy_bill,
+)
+
+
+@login_required
+def input_file_create(request):
+    if request.method == "POST":
+        form = InputFileForm(
+            request.POST,
+            request.FILES,
+            user=request.user,
+        )
+
+        if form.is_valid():
+            company = form.cleaned_data["company"]
+            uploaded_files = form.cleaned_data["original_files"]
+
+            with transaction.atomic():
+                for uploaded_file in uploaded_files:
+                    InputFile.objects.create(
+                        company=company,
+                        original_file=uploaded_file,
+                        original_name=uploaded_file.name,
+                        status="pending",
+                    )
+
+            file_count = len(uploaded_files)
+
+            if file_count == 1:
+                message = "Arquivo enviado e armazenado com sucesso."
+            else:
+                message = (
+                    f"{file_count} arquivos foram enviados "
+                    "e armazenados com sucesso."
+                )
+
+            messages.success(request, message)
+
+            return redirect(
+                "energy:input_file_list",
+                company_id=company.id,
+            )
+
+    else:
+        initial = {}
+
+        company_id = request.GET.get("company")
+
+        if company_id:
+            company = get_object_or_404(
+                Company,
+                id=company_id,
+                owner=request.user,
+            )
+
+            initial["company"] = company.id
+
+        form = InputFileForm(
+            user=request.user,
+            initial=initial,
+        )
+
+    return render(
+        request,
+        "energy/input_file_form.html",
+        {
+            "form": form,
+        },
+    )
+
+
+from django.db.models import Count, Q
+
+@login_required
+def input_file_company_list(request):
+    companies = (
+        Company.objects
+        .filter(owner=request.user)
+        .annotate(
+            input_file_count=Count(
+                "input_files",
+                distinct=True,
+            ),
+            manual_bill_count=Count(
+                "energy_bills",
+                filter=Q(
+                    energy_bills__source="manual",
+                    energy_bills__input_file__isnull=True,
+                ),
+                distinct=True,
+            ),
+        )
+        .order_by("name")
+    )
+
+    for company in companies:
+        company.displayed_bill_count = (
+            company.input_file_count
+            + company.manual_bill_count
+        )
+
+    return render(
+        request,
+        "energy/input_file_company_list.html",
+        {
+            "companies": companies,
+        },
+    )
+
+@login_required
+def input_file_list(request, company_id):
+    company = get_object_or_404(
+        Company,
+        id=company_id,
+        owner=request.user,
+    )
+
+    input_files = (
+        InputFile.objects
+        .filter(company=company)
+        .prefetch_related("energy_bills")
+        .order_by("-created_at")
+    )
+
+    manual_bills = (
+        EnergyBill.objects
+        .filter(
+            company=company,
+            source="manual",
+            input_file__isnull=True,
+        )
+        .order_by("-year", "-month")
+    )
+
+    return render(
+        request,
+        "energy/input_file_list.html",
+        {
+            "company": company,
+            "input_files": input_files,
+            "manual_bills": manual_bills,
+        },
+    )
+
+def _process_input_file(input_file):
+    """Extrai e grava as contas de um InputFile. Retorna (sucesso, mensagem)."""
+
+    caminho_pdf = input_file.original_file.path
+
+    try:
+        dados_extraidos = extrair_dados_pdf(
+            caminho_pdf
+        )
+
+        if not dados_extraidos:
+            input_file.status = "error"
+            input_file.save(
+                update_fields=["status", "updated_at"]
+            )
+
+            return False, "Não foi possível extrair dados do arquivo."
+
+        dados_organizados = processar_dados_extraidos(
+            dados_extraidos
+        )
+
+        with transaction.atomic():
+
+            for dados in dados_organizados:
+                dados_energy_bill = dados_para_energy_bill(
+                    dados
+                )
+
+                month = dados_energy_bill.pop("month")
+                year = dados_energy_bill.pop("year")
+
+                EnergyBill.objects.update_or_create(
+                    company=input_file.company,
+                    month=month,
+                    year=year,
+                    defaults={
+                        "input_file": input_file,
+                        **dados_energy_bill,
+                    },
+                )
+
+            input_file.status = "processed"
+
+            input_file.save(
+                update_fields=["status", "updated_at"]
+            )
+
+        return True, "Conta processada com sucesso."
+
+    except Exception as error:
+        input_file.status = "error"
+
+        input_file.save(
+            update_fields=["status", "updated_at"]
+        )
+
+        print(
+            f"Erro ao processar "
+            f"{input_file.original_name}: {error}"
+        )
+
+        return False, "Ocorreu um erro ao processar o arquivo."
+
+
+@login_required
+def input_file_process(request, pk):
+    input_file = get_object_or_404(
+        InputFile,
+        pk=pk,
+        company__owner=request.user,
+    )
+
+    success, message = _process_input_file(input_file)
+
+    if success:
+        messages.success(request, message)
+
+        review_url = reverse(
+            "energy:energy_bill_review_batch",
+            kwargs={"company_id": input_file.company_id},
+        )
+
+        return redirect(f"{review_url}?input_file_ids={input_file.id}")
+
+    messages.error(request, message)
+
+    return redirect(
+        "energy:input_file_list",
+        company_id=input_file.company_id,
+    )
+
+
+@login_required
+def input_file_process_batch(request, company_id):
+    company = get_object_or_404(
+        Company,
+        id=company_id,
+        owner=request.user,
+    )
+
+    if request.method == "POST":
+        input_file_ids = request.POST.getlist("input_file_ids")
+
+        input_files = InputFile.objects.filter(
+            pk__in=input_file_ids,
+            company=company,
+        )
+
+        if not input_files:
+            messages.warning(
+                request,
+                "Nenhum arquivo selecionado para processamento.",
+            )
+
+        else:
+            processed_ids = []
+            error_count = 0
+
+            for input_file in input_files:
+                success, _ = _process_input_file(input_file)
+
+                if success:
+                    processed_ids.append(str(input_file.id))
+                else:
+                    error_count += 1
+
+            if processed_ids:
+                messages.success(
+                    request,
+                    f"{len(processed_ids)} arquivo(s) processado(s) com sucesso.",
+                )
+
+            if error_count:
+                messages.error(
+                    request,
+                    f"{error_count} arquivo(s) não puderam ser processados.",
+                )
+
+            if processed_ids:
+                review_url = reverse(
+                    "energy:energy_bill_review_batch",
+                    kwargs={"company_id": company.id},
+                )
+
+                return redirect(
+                    f"{review_url}?input_file_ids={','.join(processed_ids)}"
+                )
+
+    return redirect(
+        "energy:input_file_list",
+        company_id=company.id,
+    )
+
+
+@login_required
+def energy_bill_review_batch(request, company_id):
+    company = get_object_or_404(
+        Company,
+        id=company_id,
+        owner=request.user,
+    )
+
+    if request.method == "POST":
+        input_file_ids_raw = request.POST.get("input_file_ids", "")
+    else:
+        input_file_ids_raw = request.GET.get("input_file_ids", "")
+
+    input_file_ids = [
+        value for value in input_file_ids_raw.split(",") if value
+    ]
+
+    queryset = EnergyBill.objects.filter(company=company)
+
+    if input_file_ids:
+        queryset = queryset.filter(input_file_id__in=input_file_ids)
+
+    queryset = queryset.order_by("year", "month")
+
+    if request.method == "POST":
+        formset = EnergyBillFormSet(
+            request.POST,
+            queryset=queryset,
+        )
+
+        if formset.is_valid():
+            for form in formset.forms:
+                if form.has_changed():
+                    bill = form.save(commit=False)
+                    bill.manually_edited = True
+                    bill.save()
+
+            messages.success(
+                request,
+                "Contas revisadas com sucesso.",
+            )
+
+            return redirect(
+                "energy:input_file_list",
+                company_id=company.id,
+            )
+
+    else:
+        formset = EnergyBillFormSet(queryset=queryset)
+
+    return render(
+        request,
+        "energy/energy_bill_review_batch.html",
+        {
+            "company": company,
+            "formset": formset,
+            "input_file_ids": input_file_ids_raw,
+        },
+    )
+
+
+@login_required
+def input_file_delete(request, pk):
+    input_file = get_object_or_404(
+        InputFile,
+        pk=pk,
+        company__owner=request.user,
+    )
+
+    company_id = input_file.company_id
+
+    if request.method == "POST":
+
+        if input_file.energy_bills.exists():
+            messages.error(
+                request,
+                "Este arquivo possui dados processados "
+                "e não pode ser excluído.",
+            )
+
+            return redirect(
+                "energy:input_file_list",
+                company_id=company_id,
+            )
+
+        if input_file.original_file:
+            input_file.original_file.delete(save=False)
+
+        input_file.delete()
+
+        messages.success(
+            request,
+            "Arquivo excluído com sucesso."
+        )
+
+    return redirect(
+        "energy:input_file_list",
+        company_id=company_id,
+    )
+
+
+@login_required
+def input_file_bills(request, pk):
+    input_file = get_object_or_404(
+        InputFile,
+        pk=pk,
+        company__owner=request.user,
+    )
+
+    energy_bills = (
+        EnergyBill.objects
+        .filter(input_file=input_file)
+        .order_by("year", "month")
+    )
+
+    return render(
+        request,
+        "energy/input_file_bills.html",
+        {
+            "input_file": input_file,
+            "company": input_file.company,
+            "energy_bills": energy_bills,
+        },
+    )
+
+
+@login_required
+def energy_bill_detail(request, pk):
+    energy_bill = get_object_or_404(
+        EnergyBill,
+        pk=pk,
+        company__owner=request.user,
+        source="manual",
+        input_file__isnull=True,
+    )
+
+    return render(
+        request,
+        "energy/input_file_bills.html",
+        {
+            "input_file": None,
+            "company": energy_bill.company,
+            "energy_bills": [energy_bill],
+        },
+    )
+
+
+@login_required
+def energy_bill_update(request, pk):
+    energy_bill = get_object_or_404(
+        EnergyBill,
+        pk=pk,
+        company__owner=request.user,
+    )
+
+    input_file = energy_bill.input_file
+
+    if request.method == "POST":
+        form = EnergyBillForm(
+            request.POST,
+            instance=energy_bill,
+        )
+
+        if form.is_valid():
+            energy_bill = form.save(
+                commit=False
+            )
+
+            energy_bill.manually_edited = True
+
+            energy_bill.save()
+
+            messages.success(
+                request,
+                "Dados da conta atualizados com sucesso.",
+            )
+
+            if input_file:
+                return redirect(
+                    "energy:input_file_bills",
+                    pk=input_file.id,
+                )
+
+            return redirect(
+                "energy:input_file_list",
+                company_id=energy_bill.company_id,
+            )
+
+    else:
+        form = EnergyBillForm(
+            instance=energy_bill,
+        )
+
+    return render(
+        request,
+        "energy/energy_bill_form.html",
+        {
+            "form": form,
+            "energy_bill": energy_bill,
+        },
+    )
+
+
+@login_required
+def energy_bill_create_manual(request):
+    if request.method == "POST":
+        form = EnergyBillManualForm(
+            request.POST,
+            user=request.user,
+        )
+
+        if form.is_valid():
+            energy_bill = form.save(
+                commit=False
+            )
+
+            energy_bill.source = "manual"
+            energy_bill.manually_edited = False
+            energy_bill.input_file = None
+
+            energy_bill.save()
+
+            messages.success(
+                request,
+                "Conta de energia inserida com sucesso.",
+            )
+
+            return redirect(
+                "energy:input_file_company_list"
+            )
+
+    else:
+        company_id = request.GET.get("company")
+
+        initial = {}
+
+        if company_id:
+            company = get_object_or_404(
+                Company,
+                id=company_id,
+                owner=request.user,
+            )
+
+            initial["company"] = company.id
+
+        form = EnergyBillManualForm(
+            user=request.user,
+            initial=initial,
+        )
+
+    return render(
+        request,
+        "energy/energy_bill_manual_form.html",
+        {
+            "form": form,
+        },
+    )
+
+@login_required
+def energy_bill_delete_manual(request, pk):
+    energy_bill = get_object_or_404(
+        EnergyBill,
+        pk=pk,
+        company__owner=request.user,
+        source="manual",
+        input_file__isnull=True,
+    )
+
+    company_id = energy_bill.company_id
+
+    if request.method == "POST":
+        energy_bill.delete()
+
+        messages.success(
+            request,
+            "Conta de energia excluída com sucesso.",
+        )
+
+    return redirect(
+        "energy:input_file_list",
+        company_id=company_id,
+    )

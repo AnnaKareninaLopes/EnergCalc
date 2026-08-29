@@ -1,0 +1,31 @@
+{% extends 'energcalc/system_base.html' %}
+{% load static %}
+
+{% block conteudo_painel %}
+
+    <div class="container-fluid">
+        <h1 class="mb-4" style="color: var(--cor-primaria);">Visão Geral do Sistema</h1>
+
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">Novo Cálculo CEMIG</h5>
+                        <p class="card-text text-muted">Inicie uma nova simulação de demanda de energia Tipo A.</p>
+                        <a href="#" class="btn btn-primary" style="background-color: var(--cor-interacao); border: none;">Acessar</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">Últimos Resultados</h5>
+                        <p class="card-text text-muted">Nenhum cálculo recente encontrado.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+{% endblock %}

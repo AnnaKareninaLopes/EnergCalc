@@ -1,0 +1,199 @@
+{% extends 'energcalc/base.html' %}
+{% load static %}
+
+{% block conteudo_raiz %}
+
+    <div id="systemLayout" class="d-flex vh-100">
+
+        <div id="menuLateral"
+             class="d-flex flex-column p-2 text-white d-print-none"
+             style="background-color: var(--cor-primaria);">
+
+            <div class="container-hamburguer mt-2 px-2">
+                <button id="btnMenu" class="btn text-white border-0 fs-4 d-flex align-items-center justify-content-center p-1" style="width: 40px; height: 40px;">
+                    <i class="bi bi-list"></i>
+                </button>
+            </div>
+
+            <div class="container-logo mt-4 mb-3 px-2">
+                <img src="{% static 'image/Azul-Branca-Pequena-fundo.png' %}" alt="Logo" style="height: 35px; width: auto;" class="logo-img me-3">
+                <span class="fs-4 fw-bold menu-texto">EnergCalc</span>
+            </div>
+
+            <hr class="text-white-50 mx-2 mb-4">
+
+            <ul class="nav nav-pills flex-column mb-auto">
+                <li class="nav-item mb-2">
+                    <a href="{% url 'index' %}" class="nav-link text-white d-flex align-items-center px-2">
+                        <i class="bi bi-speedometer2 fs-5"></i>
+                        <span class="ms-3 menu-texto">Visão Geral</span>
+                    </a>
+                </li>
+
+                <li class="nav-item mb-2">
+
+                    <a href="#submenuCadastro"
+                       class="nav-link text-white d-flex align-items-center px-2"
+                       data-bs-toggle="collapse"
+                       role="button"
+                    >
+                        <i class="bi bi-person-add fs-5"></i>
+                        <span class="ms-3 menu-texto">Cadastro</span>
+                    </a>
+
+                    <div class="collapse ps-4" id="submenuCadastro">
+                        <ul class="nav flex-column mt-2">
+                            <li class="nav-item">
+                                <a href="{% url 'companies:company_list' %}" class="nav-link text-white px-2">Empresa</a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="{% url 'accounts:user_profile' %}" class="nav-link text-white px-2">Usuário</a>
+                            </li>
+                        </ul>
+                    </div>
+
+                </li>
+
+                <li class="nav-item mb-2">
+                    <a
+                        href="{% url 'energy:input_file_company_list' %}"
+                        class="nav-link text-white d-flex align-items-center px-2"
+                    >
+                        <i class="bi bi-file-earmark-pdf fs-5"></i>
+                        <span class="ms-3 menu-texto">Contas de Energia</span>
+                    </a>
+                </li>
+
+                <li class="nav-item mb-2">
+                    <a href="{% url 'analysis:calculation_create' %}" class="nav-link text-white d-flex align-items-center px-2">
+                        <i class="bi bi-calculator fs-5"></i>
+                        <span class="ms-3 menu-texto">Novo Cálculo</span>
+                    </a>
+                </li>
+
+                <li class="nav-item mb-2">
+                    <a href="{% url 'analysis:result_list' %}" class="nav-link text-white d-flex align-items-center px-2">
+                        <i class="bi bi-bar-chart-line fs-5"></i>
+                        <span class="ms-3 menu-texto">Resultados</span>
+                    </a>
+                </li>
+            </ul>
+
+            <hr class="text-white-50 mx-2">
+
+            <div class="mt-auto mb-3">
+                <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+
+                    <button
+                        type="submit"
+                        class="nav-link d-flex align-items-center px-2 border-0 bg-transparent w-100"
+                        style="color: #ff6b6b;"
+                    >
+                        <i class="bi bi-box-arrow-right fs-5"></i>
+                        <span class="ms-3 menu-texto fw-bold">Sair</span>
+                    </button>
+                </form>
+            </div>
+
+        </div>
+
+        <div id="systemContent" class="flex-grow-1 bg-light overflow-auto">
+
+            <div class="d-flex justify-content-end align-items-center px-4 py-3 bg-white border-bottom d-print-none">
+                {% if user.is_authenticated %}
+                    <a
+                        href="{% url 'accounts:user_profile' %}"
+                        class="d-flex align-items-center gap-3 text-decoration-none text-dark"
+                    >
+                        <div class="text-end d-none d-sm-block">
+                            <div class="fw-semibold">
+                                {% if user.get_full_name %}
+                                    {{ user.get_full_name }}
+                                {% else %}
+                                    {{ user.email }}
+                                {% endif %}
+                            </div>
+
+                            <div class="small text-muted">
+                                {{ user.email }}
+                            </div>
+                        </div>
+
+                        <div
+                            class="rounded-circle d-flex align-items-center justify-content-center fw-semibold text-white"
+                            style="
+                                width: 42px;
+                                height: 42px;
+                                background-color: var(--cor-interacao);
+                            "
+                        >
+                            {% if user.first_name %}
+                                {{ user.first_name|first|upper }}{{ user.last_name|first|upper }}
+                            {% else %}
+                                {{ user.email|first|upper }}
+                            {% endif %}
+                        </div>
+                    </a>
+                {% endif %}
+            </div>
+
+            {% if messages %}
+                <div class="px-4 pt-3 d-print-none">
+                    {% for message in messages %}
+                        <div
+                            class="alert
+                            {% if message.tags == 'success' %}
+                                alert-success
+                            {% elif message.tags == 'error' %}
+                                alert-danger
+                            {% elif message.tags == 'warning' %}
+                                alert-warning
+                            {% else %}
+                                alert-info
+                            {% endif %}
+                            alert-dismissible fade show mb-0"
+                            role="alert"
+                        >
+                            {{ message }}
+
+                            <button
+                                type="button"
+                                class="btn-close"
+                                data-bs-dismiss="alert"
+                                aria-label="Fechar"
+                            ></button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="p-4">
+                {% block conteudo_painel %}
+                {% endblock %}
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const botao = document.getElementById("btnMenu");
+            const menu = document.getElementById("menuLateral");
+
+            botao.addEventListener("click", function() {
+                menu.classList.toggle("recolhido");
+            });
+
+            const alertas = document.querySelectorAll(".alert");
+
+            setTimeout(function() {
+                alertas.forEach(function(alerta) {
+                    const bootstrapAlert = bootstrap.Alert.getOrCreateInstance(alerta);
+                    bootstrapAlert.close();
+                });
+            }, 3000);
+        });
+    </script>
+
+{% endblock %}
