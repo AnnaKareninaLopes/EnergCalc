@@ -20,7 +20,8 @@
             </h1>
 
             <p class="text-muted mb-0">
-                {{ result.company.name }}
+                {{ result.installation.name }}
+                ({{ result.installation.company.name }})
                 —
                 {{ result.description|default:"Sem descrição" }}
             </p>
@@ -46,7 +47,7 @@
             </button>
 
             <a
-                href="{% url 'analysis:calculation_create' %}?company={{ result.company.id }}"
+                href="{% url 'analysis:calculation_create' %}?company={{ result.installation.company_id }}&installation={{ result.installation.id }}"
                 class="btn btn-outline-primary rounded-pill px-4"
             >
                 <i class="bi bi-calculator me-1"></i>
@@ -582,7 +583,7 @@
                 downloadButton.addEventListener("click", function () {
                     const link = document.createElement("a");
                     link.href = demandChart.toBase64Image("image/png", 1);
-                    link.download = "{{ result.company.name|slugify }}-demanda.png";
+                    link.download = "{{ result.installation.name|slugify }}-demanda.png";
                     link.click();
                 });
             }
@@ -603,7 +604,7 @@
                     }).then(function (canvas) {
                         const link = document.createElement("a");
                         link.href = canvas.toDataURL("image/png", 1);
-                        link.download = "{{ result.company.name|slugify }}-custos.png";
+                        link.download = "{{ result.installation.name|slugify }}-custos.png";
                         link.click();
                     });
                 });

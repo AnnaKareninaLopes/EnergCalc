@@ -1,8 +1,31 @@
 from django import forms
 from django.forms import modelformset_factory
 
-from companies.models import Company
+from companies.models import Company, Installation
 from .models import EnergyBill
+
+
+class InstallationSelect(forms.Select):
+    """
+    Select de instalação com um data-company em cada <option>,
+    usado pelo JS de filtro em cascata (empresa -> instalação).
+    """
+
+    company_map = {}
+
+    def create_option(
+        self, name, value, label, selected, index, subindex=None, attrs=None,
+    ):
+        option = super().create_option(
+            name, value, label, selected, index, subindex, attrs,
+        )
+
+        company_id = self.company_map.get(str(value))
+
+        if company_id:
+            option["attrs"]["data-company"] = company_id
+
+        return option
 
 
 class MultipleFileInput(forms.ClearableFileInput):
@@ -48,6 +71,17 @@ class InputFileForm(forms.Form):
         ),
     )
 
+    installation = forms.ModelChoiceField(
+        label="Instalação",
+        queryset=Installation.objects.none(),
+        required=True,
+        widget=InstallationSelect(
+            attrs={
+                "class": "form-select",
+            }
+        ),
+    )
+
     original_files = MultipleFileField(
         label="Contas de energia",
         required=True,
@@ -62,6 +96,32 @@ class InputFileForm(forms.Form):
                 owner=user,
                 is_active=True,
             ).order_by("name")
+
+            installations = Installation.objects.filter(
+                company__owner=user,
+                is_active=True,
+                company__is_active=True,
+            ).select_related("company").order_by("company__name", "name")
+
+            self.fields["installation"].queryset = installations
+            self.fields["installation"].widget.company_map = {
+                str(installation.pk): installation.company_id
+                for installation in installations
+            }
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        company = cleaned_data.get("company")
+        installation = cleaned_data.get("installation")
+
+        if company and installation and installation.company_id != company.id:
+            self.add_error(
+                "installation",
+                "Selecione uma instalação pertencente à empresa escolhida.",
+            )
+
+        return cleaned_data
 
     def clean_original_files(self):
         files = self.cleaned_data["original_files"]
@@ -177,43 +237,83 @@ class EnergyBillManualForm(EnergyBillForm):
         ),
     )
 
+    installation = forms.ModelChoiceField(
+        queryset=Installation.objects.none(),
+        label="Instalação",
+        required=True,
+        widget=InstallationSelect(
+            attrs={
+                "class": "form-select",
+            }
+        ),
+    )
+
     class Meta(EnergyBillForm.Meta):
         fields = [
-            "company",
+            "installation",
             *EnergyBillForm.Meta.fields,
         ]
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
 
+        self.order_fields(
+            ["company", "installation"]
+            + [
+                name for name in self.fields
+                if name not in ("company", "installation")
+            ]
+        )
+
         if user:
-            self.fields["company"].queryset = (
-                Company.objects
+            self.fields["company"].queryset = Company.objects.filter(
+                owner=user,
+                is_active=True,
+            ).order_by("name")
+
+            installations = (
+                Installation.objects
                 .filter(
-                    owner=user,
+                    company__owner=user,
                     is_active=True,
+                    company__is_active=True,
                 )
-                .order_by("name")
+                .select_related("company")
+                .order_by("company__name", "name")
             )
+
+            self.fields["installation"].queryset = installations
+            self.fields["installation"].widget.company_map = {
+                str(installation.pk): installation.company_id
+                for installation in installations
+            }
 
     def clean(self):
         cleaned_data = super().clean()
 
         company = cleaned_data.get("company")
+        installation = cleaned_data.get("installation")
+
+        if company and installation and installation.company_id != company.id:
+            self.add_error(
+                "installation",
+                "Selecione uma instalação pertencente à empresa escolhida.",
+            )
+
         month = cleaned_data.get("month")
         year = cleaned_data.get("year")
 
-        if not company or not month or not year:
+        if not installation or not month or not year:
             return cleaned_data
 
         if EnergyBill.objects.filter(
-                company=company,
+                installation=installation,
                 month=month,
                 year=year,
         ).exists():
             raise forms.ValidationError(
                 f"Já existe uma conta cadastrada para "
-                f"{company.name} no período "
+                f"{installation.name} no período "
                 f"{month:02d}/{year}."
             )
 

@@ -117,3 +117,52 @@ class Company(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.city}/{self.state}"
+
+
+class Installation(models.Model):
+
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        related_name="installations",
+    )
+
+    name = models.CharField(
+        max_length=200,
+        verbose_name="Nome da instalação",
+    )
+
+    installation_number = models.CharField(
+        max_length=50,
+        blank=True,
+        verbose_name="Número da instalação",
+    )
+
+    is_active = models.BooleanField(
+        default=True,
+        verbose_name="Ativa",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Criada em",
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True,
+        verbose_name="Atualizada em",
+    )
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "Instalação"
+        verbose_name_plural = "Instalações"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "name"],
+                name="unique_installation_name_per_company",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.name} - {self.company.name}"

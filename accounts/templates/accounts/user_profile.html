@@ -1,7 +1,7 @@
-{% extends 'energcalc/base.html' %}
+{% extends 'energcalc/system_base.html' %}
 {% load static %}
 
-{% block conteudo_raiz %}
+{% block conteudo_painel %}
 
     <div class="container py-5">
 
@@ -196,7 +196,16 @@
                                     Senha atual
                                 </label>
 
-                                {{ password_form.old_password }}
+                                <div class="input-group">
+                                    {{ password_form.old_password }}
+                                    <button
+                                        class="btn btn-outline-secondary"
+                                        type="button"
+                                        onclick="toggleSenha('{{ password_form.old_password.id_for_label }}', this)"
+                                    >
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
 
                                 {% if password_form.old_password.errors %}
                                     <div class="text-danger small mt-1">
@@ -213,7 +222,16 @@
                                     Nova senha
                                 </label>
 
-                                {{ password_form.new_password1 }}
+                                <div class="input-group">
+                                    {{ password_form.new_password1 }}
+                                    <button
+                                        class="btn btn-outline-secondary"
+                                        type="button"
+                                        onclick="toggleSenha('{{ password_form.new_password1.id_for_label }}', this)"
+                                    >
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
 
                                 {% if password_form.new_password1.errors %}
                                     <div class="text-danger small mt-1">
@@ -230,7 +248,16 @@
                                     Confirmar nova senha
                                 </label>
 
-                                {{ password_form.new_password2 }}
+                                <div class="input-group">
+                                    {{ password_form.new_password2 }}
+                                    <button
+                                        class="btn btn-outline-secondary"
+                                        type="button"
+                                        onclick="toggleSenha('{{ password_form.new_password2.id_for_label }}', this)"
+                                    >
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
 
                                 {% if password_form.new_password2.errors %}
                                     <div class="text-danger small mt-1">
@@ -255,6 +282,25 @@
     </div>
 
     <script>
+        function toggleSenha(inputId, botao) {
+            const input = document.getElementById(inputId);
+            const icone = botao.querySelector('i');
+
+            if (input.type === 'password') {
+                input.type = 'text';
+                if (icone) {
+                    icone.classList.remove('bi-eye');
+                    icone.classList.add('bi-eye-slash');
+                }
+            } else {
+                input.type = 'password';
+                if (icone) {
+                    icone.classList.remove('bi-eye-slash');
+                    icone.classList.add('bi-eye');
+                }
+            }
+        }
+
         function aplicarMascaraTelefone(event) {
             const input = event.target;
 

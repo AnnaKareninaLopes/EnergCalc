@@ -16,7 +16,7 @@
         </div>
 
         <a
-            href="{% url 'energy:input_file_company_list' %}"
+            href="{{ next_url }}"
             class="btn btn-outline-secondary rounded-pill px-4"
         >
             <i class="bi bi-arrow-left me-1"></i>
@@ -30,6 +30,8 @@
 
             <form method="post">
                 {% csrf_token %}
+
+                <input type="hidden" name="next" value="{{ next_url }}">
 
                 {% if form.non_field_errors %}
                     <div class="alert alert-danger">
@@ -46,7 +48,7 @@
 
                 <div class="row g-3">
 
-                    <div class="col-md-6">
+                    <div class="col-md-3">
                         <label
                             for="{{ form.company.id_for_label }}"
                             class="form-label"
@@ -57,6 +59,23 @@
                         {{ form.company }}
 
                         {% for error in form.company.errors %}
+                            <div class="text-danger small mt-1">
+                                {{ error }}
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-md-3">
+                        <label
+                            for="{{ form.installation.id_for_label }}"
+                            class="form-label"
+                        >
+                            Instalação
+                        </label>
+
+                        {{ form.installation }}
+
+                        {% for error in form.installation.errors %}
                             <div class="text-danger small mt-1">
                                 {{ error }}
                             </div>
@@ -287,5 +306,55 @@
     </div>
 
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const companySelect = document.getElementById("id_company");
+    const installationSelect = document.getElementById("id_installation");
+
+    if (!companySelect || !installationSelect) {
+        return;
+    }
+
+    const allOptions = Array.from(installationSelect.options).map(function (option) {
+        return {
+            value: option.value,
+            label: option.text,
+            companyId: option.dataset.company || "",
+        };
+    });
+
+    function filterInstallations() {
+        const selectedCompany = companySelect.value;
+        const currentValue = installationSelect.value;
+
+        installationSelect.innerHTML = "";
+
+        allOptions.forEach(function (item) {
+            if (!item.value || !selectedCompany || item.companyId === selectedCompany) {
+                const option = document.createElement("option");
+                option.value = item.value;
+                option.text = item.label;
+                installationSelect.appendChild(option);
+            }
+        });
+
+        if (Array.from(installationSelect.options).some(function (opt) { return opt.value === currentValue; })) {
+            installationSelect.value = currentValue;
+        }
+
+        const realOptions = Array.from(installationSelect.options).filter(
+            function (opt) { return opt.value; }
+        );
+
+        if (realOptions.length === 1) {
+            installationSelect.value = realOptions[0].value;
+        }
+    }
+
+    companySelect.addEventListener("change", filterInstallations);
+    filterInstallations();
+});
+</script>
 
 {% endblock %}

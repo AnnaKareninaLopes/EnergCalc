@@ -40,6 +40,8 @@
 
                 {% csrf_token %}
 
+                <input type="hidden" name="next" value="{{ next_url }}">
+
                 {% if form.non_field_errors %}
                     <div class="alert alert-danger">
 
@@ -243,27 +245,104 @@
 
                 <hr class="my-4">
 
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h2 class="fs-5 mb-1">
+                            Instalações
+                        </h2>
+
+                        <p class="text-muted mb-0">
+                            Pontos de consumo de energia desta empresa.
+                        </p>
+                    </div>
+
+                    <button
+                        type="button"
+                        id="addInstallationRow"
+                        class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                    >
+                        <i class="bi bi-plus-lg me-1"></i>
+                        Adicionar instalação
+                    </button>
+                </div>
+
+                {{ formset.management_form }}
+
+                {% if formset.non_form_errors %}
+                    <div class="alert alert-danger">
+                        {{ formset.non_form_errors }}
+                    </div>
+                {% endif %}
+
+                <div id="installationRows">
+
+                    {% for installation_form in formset %}
+
+                        <div class="row g-3 align-items-start mb-2 installation-row">
+
+                            {{ installation_form.id }}
+
+                            <div class="col-md-5">
+                                {% if forloop.first %}
+                                    <label class="form-label">Nome da instalação</label>
+                                {% endif %}
+
+                                {{ installation_form.name }}
+
+                                {% if installation_form.name.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {{ installation_form.name.errors }}
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-md-4">
+                                {% if forloop.first %}
+                                    <label class="form-label">Número da instalação</label>
+                                {% endif %}
+
+                                {{ installation_form.installation_number }}
+                            </div>
+
+                            <div class="col-md-3 d-flex align-items-center {% if forloop.first %}pt-4{% endif %}">
+                                {% if installation_form.instance.pk %}
+                                    <div class="form-check">
+                                        {{ installation_form.DELETE }}
+                                        <label class="form-check-label small">
+                                            Remover
+                                        </label>
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+                <template id="emptyInstallationForm">
+                    <div class="row g-3 align-items-start mb-2 installation-row">
+                        <div class="col-md-5">
+                            {{ formset.empty_form.name }}
+                        </div>
+                        <div class="col-md-4">
+                            {{ formset.empty_form.installation_number }}
+                        </div>
+                        <div class="col-md-3"></div>
+                    </div>
+                </template>
+
+                <hr class="my-4">
+
                 <div class="d-flex justify-content-end gap-2">
 
-                    {% if is_editing %}
-
-                        <a
-                            href="{% url 'companies:company_detail' company.id %}"
-                            class="btn btn-outline-secondary rounded-pill px-4"
-                        >
-                            Cancelar
-                        </a>
-
-                    {% else %}
-
-                        <a
-                            href="{% url 'companies:company_list' %}"
-                            class="btn btn-outline-secondary rounded-pill px-4"
-                        >
-                            Cancelar
-                        </a>
-
-                    {% endif %}
+                    <a
+                        href="{{ next_url }}"
+                        class="btn btn-outline-secondary rounded-pill px-4"
+                    >
+                        Cancelar
+                    </a>
 
                     <button
                         type="submit"
@@ -335,6 +414,29 @@ document.addEventListener("DOMContentLoaded", function () {
             console.error("Erro ao consultar CEP:", error);
             alert("Não foi possível consultar o CEP.");
         }
+    });
+
+    const addButton = document.getElementById("addInstallationRow");
+    const rowsContainer = document.getElementById("installationRows");
+    const emptyTemplate = document.getElementById("emptyInstallationForm");
+    const totalFormsInput = document.getElementById(
+        "id_installations-TOTAL_FORMS"
+    );
+
+    addButton.addEventListener("click", function () {
+        const formIndex = parseInt(totalFormsInput.value, 10);
+
+        const newRowHtml = emptyTemplate.innerHTML.replace(
+            /__prefix__/g,
+            formIndex
+        );
+
+        const wrapper = document.createElement("div");
+        wrapper.innerHTML = newRowHtml.trim();
+
+        rowsContainer.appendChild(wrapper.firstElementChild);
+
+        totalFormsInput.value = formIndex + 1;
     });
 });
 </script>

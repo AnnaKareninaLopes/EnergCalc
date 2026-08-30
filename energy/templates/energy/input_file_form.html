@@ -10,7 +10,7 @@
         </h1>
 
         <p class="text-muted mb-0">
-            Selecione a empresa e envie uma ou mais contas em PDF.
+            Selecione a instalação e envie uma ou mais contas em PDF.
         </p>
     </div>
 
@@ -22,6 +22,8 @@
                 enctype="multipart/form-data"
             >
                 {% csrf_token %}
+
+                <input type="hidden" name="next" value="{{ next_url }}">
 
                 {% if form.non_field_errors %}
                     <div class="alert alert-danger">
@@ -40,6 +42,23 @@
                     {{ form.company }}
 
                     {% for error in form.company.errors %}
+                        <div class="text-danger small mt-1">
+                            {{ error }}
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    <label
+                        for="{{ form.installation.id_for_label }}"
+                        class="form-label"
+                    >
+                        {{ form.installation.label }}
+                    </label>
+
+                    {{ form.installation }}
+
+                    {% for error in form.installation.errors %}
                         <div class="text-danger small mt-1">
                             {{ error }}
                         </div>
@@ -71,7 +90,7 @@
 
                 <div class="d-flex justify-content-end gap-2 mt-4">
                     <a
-                        href="{% url 'energy:input_file_company_list' %}"
+                        href="{{ next_url }}"
                         class="btn btn-outline-secondary rounded-pill px-4"
                     >
                         Cancelar
@@ -92,5 +111,55 @@
     </div>
 
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const companySelect = document.getElementById("id_company");
+    const installationSelect = document.getElementById("id_installation");
+
+    if (!companySelect || !installationSelect) {
+        return;
+    }
+
+    const allOptions = Array.from(installationSelect.options).map(function (option) {
+        return {
+            value: option.value,
+            label: option.text,
+            companyId: option.dataset.company || "",
+        };
+    });
+
+    function filterInstallations() {
+        const selectedCompany = companySelect.value;
+        const currentValue = installationSelect.value;
+
+        installationSelect.innerHTML = "";
+
+        allOptions.forEach(function (item) {
+            if (!item.value || !selectedCompany || item.companyId === selectedCompany) {
+                const option = document.createElement("option");
+                option.value = item.value;
+                option.text = item.label;
+                installationSelect.appendChild(option);
+            }
+        });
+
+        if (Array.from(installationSelect.options).some(function (opt) { return opt.value === currentValue; })) {
+            installationSelect.value = currentValue;
+        }
+
+        const realOptions = Array.from(installationSelect.options).filter(
+            function (opt) { return opt.value; }
+        );
+
+        if (realOptions.length === 1) {
+            installationSelect.value = realOptions[0].value;
+        }
+    }
+
+    companySelect.addEventListener("change", filterInstallations);
+    filterInstallations();
+});
+</script>
 
 {% endblock %}

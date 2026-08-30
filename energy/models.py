@@ -3,8 +3,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 import os
 
 class InputFile(models.Model):
-    company = models.ForeignKey(
-        'companies.Company',
+    installation = models.ForeignKey(
+        'companies.Installation',
         on_delete=models.CASCADE,
         related_name='input_files'
     )
@@ -35,7 +35,7 @@ class InputFile(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f'{self.company.name} - {self.original_name}'
+        return f'{self.installation.company.name} - {self.original_name}'
 
     def save(self, *args, **kwargs):
         if self.original_file and not self.original_name:
@@ -44,8 +44,8 @@ class InputFile(models.Model):
 
 
 class EnergyBill(models.Model):
-    company = models.ForeignKey(
-        'companies.Company',
+    installation = models.ForeignKey(
+        'companies.Installation',
         on_delete=models.CASCADE,
         related_name='energy_bills'
     )
@@ -124,7 +124,7 @@ class EnergyBill(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=['company', 'month', 'year'],
-                name='unique_energy_bill_per_company_month_year')
+                fields=['installation', 'month', 'year'],
+                name='unique_energy_bill_per_installation_month_year')
         ]
 

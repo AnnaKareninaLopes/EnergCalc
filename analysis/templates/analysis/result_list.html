@@ -43,7 +43,7 @@
                                 </th>
 
                                 <th class="py-3">
-                                    Empresa
+                                    Instalação
                                 </th>
 
                                 <th class="py-3">
@@ -89,7 +89,10 @@
                                     </td>
 
                                     <td>
-                                        {{ result.company.name }}
+                                        {{ result.installation.name }}
+                                        <div class="small text-muted">
+                                            {{ result.installation.company.name }}
+                                        </div>
                                     </td>
 
                                     <td>
@@ -166,7 +169,7 @@
                     </h2>
 
                     <p class="text-muted">
-                        Selecione uma empresa e suas contas para gerar
+                        Selecione uma instalação e suas contas para gerar
                         o primeiro resultado.
                     </p>
 

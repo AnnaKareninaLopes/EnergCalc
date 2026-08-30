@@ -5,7 +5,8 @@ from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from companies.models import Company
+from companies.models import Company, Installation
+from core.utils import get_safe_next_url
 
 from .forms import (
     InputFileForm,
@@ -27,6 +28,11 @@ from energy.service.data_processing import (
 
 @login_required
 def input_file_create(request):
+    next_url = get_safe_next_url(
+        request,
+        reverse("energy:input_file_company_list"),
+    )
+
     if request.method == "POST":
         form = InputFileForm(
             request.POST,
@@ -35,13 +41,13 @@ def input_file_create(request):
         )
 
         if form.is_valid():
-            company = form.cleaned_data["company"]
+            installation = form.cleaned_data["installation"]
             uploaded_files = form.cleaned_data["original_files"]
 
             with transaction.atomic():
                 for uploaded_file in uploaded_files:
                     InputFile.objects.create(
-                        company=company,
+                        installation=installation,
                         original_file=uploaded_file,
                         original_name=uploaded_file.name,
                         status="pending",
@@ -61,22 +67,23 @@ def input_file_create(request):
 
             return redirect(
                 "energy:input_file_list",
-                company_id=company.id,
+                installation_id=installation.id,
             )
 
     else:
         initial = {}
 
-        company_id = request.GET.get("company")
+        installation_id = request.GET.get("installation")
 
-        if company_id:
-            company = get_object_or_404(
-                Company,
-                id=company_id,
-                owner=request.user,
+        if installation_id:
+            installation = get_object_or_404(
+                Installation,
+                id=installation_id,
+                company__owner=request.user,
             )
 
-            initial["company"] = company.id
+            initial["installation"] = installation.id
+            initial["company"] = installation.company_id
 
         form = InputFileForm(
             user=request.user,
@@ -88,6 +95,7 @@ def input_file_create(request):
         "energy/input_file_form.html",
         {
             "form": form,
+            "next_url": next_url,
         },
     )
 
@@ -101,15 +109,19 @@ def input_file_company_list(request):
         .filter(owner=request.user)
         .annotate(
             input_file_count=Count(
-                "input_files",
+                "installations__input_files",
                 distinct=True,
             ),
             manual_bill_count=Count(
-                "energy_bills",
+                "installations__energy_bills",
                 filter=Q(
-                    energy_bills__source="manual",
-                    energy_bills__input_file__isnull=True,
+                    installations__energy_bills__source="manual",
+                    installations__energy_bills__input_file__isnull=True,
                 ),
+                distinct=True,
+            ),
+            installation_count=Count(
+                "installations",
                 distinct=True,
             ),
         )
@@ -122,6 +134,12 @@ def input_file_company_list(request):
             + company.manual_bill_count
         )
 
+        company.single_installation = (
+            company.installations.first()
+            if company.installation_count == 1
+            else None
+        )
+
     return render(
         request,
         "energy/input_file_company_list.html",
@@ -131,16 +149,24 @@ def input_file_company_list(request):
     )
 
 @login_required
-def input_file_list(request, company_id):
-    company = get_object_or_404(
-        Company,
-        id=company_id,
-        owner=request.user,
+def input_file_list(request, installation_id):
+    installation = get_object_or_404(
+        Installation,
+        id=installation_id,
+        company__owner=request.user,
+    )
+
+    back_url = get_safe_next_url(
+        request,
+        reverse(
+            "companies:installation_list",
+            kwargs={"company_id": installation.company_id},
+        ),
     )
 
     input_files = (
         InputFile.objects
-        .filter(company=company)
+        .filter(installation=installation)
         .prefetch_related("energy_bills")
         .order_by("-created_at")
     )
@@ -148,7 +174,7 @@ def input_file_list(request, company_id):
     manual_bills = (
         EnergyBill.objects
         .filter(
-            company=company,
+            installation=installation,
             source="manual",
             input_file__isnull=True,
         )
@@ -159,9 +185,10 @@ def input_file_list(request, company_id):
         request,
         "energy/input_file_list.html",
         {
-            "company": company,
+            "installation": installation,
             "input_files": input_files,
             "manual_bills": manual_bills,
+            "back_url": back_url,
         },
     )
 
@@ -198,7 +225,7 @@ def _process_input_file(input_file):
                 year = dados_energy_bill.pop("year")
 
                 EnergyBill.objects.update_or_create(
-                    company=input_file.company,
+                    installation=input_file.installation,
                     month=month,
                     year=year,
                     defaults={
@@ -235,7 +262,7 @@ def input_file_process(request, pk):
     input_file = get_object_or_404(
         InputFile,
         pk=pk,
-        company__owner=request.user,
+        installation__company__owner=request.user,
     )
 
     success, message = _process_input_file(input_file)
@@ -245,7 +272,7 @@ def input_file_process(request, pk):
 
         review_url = reverse(
             "energy:energy_bill_review_batch",
-            kwargs={"company_id": input_file.company_id},
+            kwargs={"installation_id": input_file.installation_id},
         )
 
         return redirect(f"{review_url}?input_file_ids={input_file.id}")
@@ -254,16 +281,16 @@ def input_file_process(request, pk):
 
     return redirect(
         "energy:input_file_list",
-        company_id=input_file.company_id,
+        installation_id=input_file.installation_id,
     )
 
 
 @login_required
-def input_file_process_batch(request, company_id):
-    company = get_object_or_404(
-        Company,
-        id=company_id,
-        owner=request.user,
+def input_file_process_batch(request, installation_id):
+    installation = get_object_or_404(
+        Installation,
+        id=installation_id,
+        company__owner=request.user,
     )
 
     if request.method == "POST":
@@ -271,7 +298,7 @@ def input_file_process_batch(request, company_id):
 
         input_files = InputFile.objects.filter(
             pk__in=input_file_ids,
-            company=company,
+            installation=installation,
         )
 
         if not input_files:
@@ -307,7 +334,7 @@ def input_file_process_batch(request, company_id):
             if processed_ids:
                 review_url = reverse(
                     "energy:energy_bill_review_batch",
-                    kwargs={"company_id": company.id},
+                    kwargs={"installation_id": installation.id},
                 )
 
                 return redirect(
@@ -316,16 +343,16 @@ def input_file_process_batch(request, company_id):
 
     return redirect(
         "energy:input_file_list",
-        company_id=company.id,
+        installation_id=installation.id,
     )
 
 
 @login_required
-def energy_bill_review_batch(request, company_id):
-    company = get_object_or_404(
-        Company,
-        id=company_id,
-        owner=request.user,
+def energy_bill_review_batch(request, installation_id):
+    installation = get_object_or_404(
+        Installation,
+        id=installation_id,
+        company__owner=request.user,
     )
 
     if request.method == "POST":
@@ -337,7 +364,7 @@ def energy_bill_review_batch(request, company_id):
         value for value in input_file_ids_raw.split(",") if value
     ]
 
-    queryset = EnergyBill.objects.filter(company=company)
+    queryset = EnergyBill.objects.filter(installation=installation)
 
     if input_file_ids:
         queryset = queryset.filter(input_file_id__in=input_file_ids)
@@ -364,7 +391,7 @@ def energy_bill_review_batch(request, company_id):
 
             return redirect(
                 "energy:input_file_list",
-                company_id=company.id,
+                installation_id=installation.id,
             )
 
     else:
@@ -374,7 +401,7 @@ def energy_bill_review_batch(request, company_id):
         request,
         "energy/energy_bill_review_batch.html",
         {
-            "company": company,
+            "installation": installation,
             "formset": formset,
             "input_file_ids": input_file_ids_raw,
         },
@@ -386,10 +413,10 @@ def input_file_delete(request, pk):
     input_file = get_object_or_404(
         InputFile,
         pk=pk,
-        company__owner=request.user,
+        installation__company__owner=request.user,
     )
 
-    company_id = input_file.company_id
+    installation_id = input_file.installation_id
 
     if request.method == "POST":
 
@@ -402,7 +429,7 @@ def input_file_delete(request, pk):
 
             return redirect(
                 "energy:input_file_list",
-                company_id=company_id,
+                installation_id=installation_id,
             )
 
         if input_file.original_file:
@@ -417,7 +444,7 @@ def input_file_delete(request, pk):
 
     return redirect(
         "energy:input_file_list",
-        company_id=company_id,
+        installation_id=installation_id,
     )
 
 
@@ -426,7 +453,7 @@ def input_file_bills(request, pk):
     input_file = get_object_or_404(
         InputFile,
         pk=pk,
-        company__owner=request.user,
+        installation__company__owner=request.user,
     )
 
     energy_bills = (
@@ -440,7 +467,7 @@ def input_file_bills(request, pk):
         "energy/input_file_bills.html",
         {
             "input_file": input_file,
-            "company": input_file.company,
+            "installation": input_file.installation,
             "energy_bills": energy_bills,
         },
     )
@@ -451,7 +478,7 @@ def energy_bill_detail(request, pk):
     energy_bill = get_object_or_404(
         EnergyBill,
         pk=pk,
-        company__owner=request.user,
+        installation__company__owner=request.user,
         source="manual",
         input_file__isnull=True,
     )
@@ -461,7 +488,7 @@ def energy_bill_detail(request, pk):
         "energy/input_file_bills.html",
         {
             "input_file": None,
-            "company": energy_bill.company,
+            "installation": energy_bill.installation,
             "energy_bills": [energy_bill],
         },
     )
@@ -472,7 +499,7 @@ def energy_bill_update(request, pk):
     energy_bill = get_object_or_404(
         EnergyBill,
         pk=pk,
-        company__owner=request.user,
+        installation__company__owner=request.user,
     )
 
     input_file = energy_bill.input_file
@@ -505,12 +532,23 @@ def energy_bill_update(request, pk):
 
             return redirect(
                 "energy:input_file_list",
-                company_id=energy_bill.company_id,
+                installation_id=energy_bill.installation_id,
             )
 
     else:
         form = EnergyBillForm(
             instance=energy_bill,
+        )
+
+    if input_file:
+        cancel_url = reverse(
+            "energy:input_file_bills",
+            kwargs={"pk": input_file.id},
+        )
+    else:
+        cancel_url = reverse(
+            "energy:input_file_list",
+            kwargs={"installation_id": energy_bill.installation_id},
         )
 
     return render(
@@ -519,12 +557,18 @@ def energy_bill_update(request, pk):
         {
             "form": form,
             "energy_bill": energy_bill,
+            "cancel_url": cancel_url,
         },
     )
 
 
 @login_required
 def energy_bill_create_manual(request):
+    next_url = get_safe_next_url(
+        request,
+        reverse("energy:input_file_company_list"),
+    )
+
     if request.method == "POST":
         form = EnergyBillManualForm(
             request.POST,
@@ -552,18 +596,19 @@ def energy_bill_create_manual(request):
             )
 
     else:
-        company_id = request.GET.get("company")
+        installation_id = request.GET.get("installation")
 
         initial = {}
 
-        if company_id:
-            company = get_object_or_404(
-                Company,
-                id=company_id,
-                owner=request.user,
+        if installation_id:
+            installation = get_object_or_404(
+                Installation,
+                id=installation_id,
+                company__owner=request.user,
             )
 
-            initial["company"] = company.id
+            initial["installation"] = installation.id
+            initial["company"] = installation.company_id
 
         form = EnergyBillManualForm(
             user=request.user,
@@ -575,6 +620,7 @@ def energy_bill_create_manual(request):
         "energy/energy_bill_manual_form.html",
         {
             "form": form,
+            "next_url": next_url,
         },
     )
 
@@ -583,12 +629,12 @@ def energy_bill_delete_manual(request, pk):
     energy_bill = get_object_or_404(
         EnergyBill,
         pk=pk,
-        company__owner=request.user,
+        installation__company__owner=request.user,
         source="manual",
         input_file__isnull=True,
     )
 
-    company_id = energy_bill.company_id
+    installation_id = energy_bill.installation_id
 
     if request.method == "POST":
         energy_bill.delete()
@@ -600,5 +646,5 @@ def energy_bill_delete_manual(request, pk):
 
     return redirect(
         "energy:input_file_list",
-        company_id=company_id,
+        installation_id=installation_id,
     )

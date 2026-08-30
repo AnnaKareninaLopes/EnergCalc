@@ -18,7 +18,7 @@
         <div class="d-flex gap-2">
 
             <a
-                href="{% url 'companies:create_company' %}"
+                href="{% url 'companies:create_company' %}?next={{ request.get_full_path|urlencode }}"
                 class="btn btn-outline-secondary rounded-pill px-4"
             >
                 <i class="bi bi-building-add me-1"></i>
@@ -83,13 +83,31 @@
                                     </td>
 
                                     <td class="text-end px-4">
-                                        <a
-                                            href="{% url 'energy:input_file_list' company_id=company.id %}"
-                                            class="btn btn-sm btn-outline-secondary"
-                                        >
-                                            <i class="bi bi-eye me-1"></i>
-                                            Ver contas
-                                        </a>
+                                        {% if company.single_installation %}
+                                            <a
+                                                href="{% url 'energy:input_file_list' company.single_installation.id %}?next={{ request.get_full_path|urlencode }}"
+                                                class="btn btn-sm btn-outline-secondary"
+                                            >
+                                                <i class="bi bi-eye me-1"></i>
+                                                Ver contas
+                                            </a>
+                                        {% elif company.installation_count %}
+                                            <a
+                                                href="{% url 'companies:installation_list' company.id %}?next={{ request.get_full_path|urlencode }}"
+                                                class="btn btn-sm btn-outline-secondary"
+                                            >
+                                                <i class="bi bi-eye me-1"></i>
+                                                Ver instalações
+                                            </a>
+                                        {% else %}
+                                            <a
+                                                href="{% url 'companies:installation_create' company.id %}?next={{ request.get_full_path|urlencode }}"
+                                                class="btn btn-sm btn-outline-primary"
+                                            >
+                                                <i class="bi bi-plus-lg me-1"></i>
+                                                Cadastrar instalação
+                                            </a>
+                                        {% endif %}
                                     </td>
                                 </tr>
                             {% endfor %}
@@ -112,7 +130,7 @@
                     </p>
 
                     <a
-                        href="{% url 'companies:create_company' %}"
+                        href="{% url 'companies:create_company' %}?next={{ request.get_full_path|urlencode }}"
                         class="btn btn-outline-secondary rounded-pill px-4"
                     >
                         <i class="bi bi-building-add me-1"></i>

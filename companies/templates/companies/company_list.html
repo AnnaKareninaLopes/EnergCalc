@@ -154,7 +154,7 @@
                                             </a>
 
                                             <a
-                                                href="{% url 'companies:company_update' company.id %}"
+                                                href="{% url 'companies:company_update' company.id %}?next={{ request.get_full_path|urlencode }}"
                                                 class="btn btn-sm btn-outline-warning rounded-circle me-1"
                                                 title="Editar empresa"
                                                 aria-label="Editar empresa"

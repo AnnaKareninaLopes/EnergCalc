@@ -2,7 +2,7 @@ import re
 
 from django import forms
 
-from .models import Company
+from .models import Company, Installation
 
 
 class ZipCodeField(forms.CharField):
@@ -135,3 +135,93 @@ class CompanyForm(forms.ModelForm):
 
         # Valor que será salvo no banco.
         return zipcode
+
+
+class InstallationForm(forms.ModelForm):
+
+    class Meta:
+        model = Installation
+
+        fields = [
+            "name",
+            "installation_number",
+        ]
+
+        widgets = {
+            "name": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Ex.: Unidade industrial, Filial SP...",
+                }
+            ),
+            "installation_number": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Número da instalação (opcional)",
+                }
+            ),
+        }
+
+    def __init__(self, *args, company=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.company = company or getattr(
+            self.instance, "company", None
+        )
+
+    def clean_name(self):
+        name = self.cleaned_data["name"]
+
+        if self.company and (
+            Installation.objects
+            .filter(company=self.company, name=name)
+            .exclude(pk=self.instance.pk)
+            .exists()
+        ):
+            raise forms.ValidationError(
+                f'Já existe uma instalação chamada "{name}" '
+                f"cadastrada para essa empresa."
+            )
+
+        return name
+
+
+class BaseInstallationFormSet(forms.BaseInlineFormSet):
+
+    def clean(self):
+        super().clean()
+
+        if any(self.errors):
+            return
+
+        names = []
+
+        for form in self.forms:
+            if not hasattr(form, "cleaned_data"):
+                continue
+
+            if form.cleaned_data.get("DELETE"):
+                continue
+
+            name = form.cleaned_data.get("name")
+
+            if not name:
+                continue
+
+            if name in names:
+                form.add_error(
+                    "name",
+                    "Não é possível repetir o nome da instalação.",
+                )
+
+            names.append(name)
+
+
+InstallationFormSet = forms.inlineformset_factory(
+    Company,
+    Installation,
+    form=InstallationForm,
+    formset=BaseInstallationFormSet,
+    extra=1,
+    can_delete=True,
+)

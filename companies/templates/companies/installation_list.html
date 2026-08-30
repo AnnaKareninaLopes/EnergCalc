@@ -1,0 +1,269 @@
+{% extends "energcalc/system_base.html" %}
+
+{% block conteudo_painel %}
+
+    <div class="container py-4">
+
+        <div class="d-flex justify-content-between align-items-start mb-4">
+
+            <div>
+                <p class="mb-1">
+                    <a
+                        href="{{ back_url }}"
+                        class="text-decoration-none"
+                    >
+                        <i class="bi bi-arrow-left me-1"></i>
+                        Voltar
+                    </a>
+                </p>
+
+                <h1 class="fs-3 mb-1">
+                    Instalações — {{ company.name }}
+                </h1>
+
+                <p class="text-muted mb-0">
+                    Gerencie as instalações de energia da empresa.
+                </p>
+            </div>
+
+            <a
+                href="{% url 'companies:installation_create' company.id %}?next={{ request.get_full_path|urlencode }}"
+                class="btn rounded-pill text-white px-4"
+                style="background-color: var(--cor-interacao);"
+            >
+                <i class="bi bi-plus-lg me-1"></i>
+                Nova instalação
+            </a>
+
+        </div>
+
+        {% if messages %}
+            <div
+                id="messages-container"
+                class="position-fixed top-0 end-0 p-3"
+                style="z-index: 1080;"
+            >
+                {% for message in messages %}
+                    <div
+                        class="alert alert-{{ message.tags|default:'success' }}
+                               alert-dismissible fade show shadow-sm mb-2"
+                        role="alert"
+                    >
+                        {{ message }}
+
+                        <button
+                            type="button"
+                            class="btn-close"
+                            data-bs-dismiss="alert"
+                            aria-label="Fechar"
+                        ></button>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% if installations %}
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-0">
+
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+
+                            <thead>
+                                <tr>
+                                    <th class="px-4 py-3">
+                                        Instalação
+                                    </th>
+
+                                    <th class="py-3">
+                                        Número da instalação
+                                    </th>
+
+                                    <th class="py-3">
+                                        Status
+                                    </th>
+
+                                    <th class="px-4 py-3 text-end">
+                                        Ações
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {% for installation in installations %}
+
+                                    <tr
+                                        class="{% if not installation.is_active %}text-muted{% endif %}"
+                                    >
+                                        <td class="px-4 py-3">
+                                            <div class="d-flex align-items-center">
+
+                                                <div
+                                                    class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                                                    style="
+                                                        width: 38px;
+                                                        height: 38px;
+                                                        background-color: rgba(0, 123, 255, 0.08);
+                                                        color: var(--cor-interacao);
+                                                    "
+                                                >
+                                                    <i class="bi bi-plug"></i>
+                                                </div>
+
+                                                <span class="fw-semibold">
+                                                    {{ installation.name }}
+                                                </span>
+
+                                            </div>
+                                        </td>
+
+                                        <td class="py-3">
+                                            {{ installation.installation_number|default:"—" }}
+                                        </td>
+
+                                        <td class="py-3">
+                                            {% if installation.is_active %}
+                                                <span class="badge rounded-pill bg-success">
+                                                    Ativa
+                                                </span>
+                                            {% else %}
+                                                <span class="badge rounded-pill bg-secondary">
+                                                    Inativa
+                                                </span>
+                                            {% endif %}
+                                        </td>
+
+                                        <td class="px-4 py-3 text-end text-nowrap">
+
+                                            <a
+                                                href="{% url 'energy:input_file_list' installation.id %}?next={{ request.get_full_path|urlencode }}"
+                                                class="btn btn-sm btn-outline-secondary rounded-pill me-1"
+                                            >
+                                                <i class="bi bi-file-earmark-text me-1"></i>
+                                                Ver contas
+                                            </a>
+
+                                            <a
+                                                href="{% url 'energy:energy_bill_create_manual' %}?installation={{ installation.id }}&next={{ request.get_full_path|urlencode }}"
+                                                class="btn btn-sm btn-outline-primary rounded-circle me-1"
+                                                title="Inserir conta manualmente"
+                                                aria-label="Inserir conta manualmente"
+                                                style="width: 34px; height: 34px;"
+                                            >
+                                                <i class="bi bi-pencil-square"></i>
+                                            </a>
+
+                                            <a
+                                                href="{% url 'energy:input_file_create' %}?installation={{ installation.id }}&next={{ request.get_full_path|urlencode }}"
+                                                class="btn btn-sm rounded-circle me-1 text-white"
+                                                style="background-color: var(--cor-interacao); width: 34px; height: 34px;"
+                                                title="Enviar conta em PDF"
+                                                aria-label="Enviar conta em PDF"
+                                            >
+                                                <i class="bi bi-upload"></i>
+                                            </a>
+
+                                            <a
+                                                href="{% url 'companies:installation_update' installation.id %}?next={{ request.get_full_path|urlencode }}"
+                                                class="btn btn-sm btn-outline-warning rounded-circle me-1"
+                                                title="Editar instalação"
+                                                aria-label="Editar instalação"
+                                                style="width: 34px; height: 34px;"
+                                            >
+                                                <i class="bi bi-gear"></i>
+                                            </a>
+
+                                            <form
+                                                method="post"
+                                                action="{% url 'companies:installation_toggle_status' installation.id %}"
+                                                class="d-inline"
+                                            >
+                                                {% csrf_token %}
+
+                                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+
+                                                {% if installation.is_active %}
+                                                    <button
+                                                        type="submit"
+                                                        class="btn btn-sm btn-outline-danger rounded-circle"
+                                                        title="Inativar instalação"
+                                                        aria-label="Inativar instalação"
+                                                        style="width: 34px; height: 34px;"
+                                                    >
+                                                        <i class="bi bi-slash-circle"></i>
+                                                    </button>
+                                                {% else %}
+                                                    <button
+                                                        type="submit"
+                                                        class="btn btn-sm btn-outline-success rounded-circle"
+                                                        title="Ativar instalação"
+                                                        aria-label="Ativar instalação"
+                                                        style="width: 34px; height: 34px;"
+                                                    >
+                                                        <i class="bi bi-check-circle"></i>
+                                                    </button>
+                                                {% endif %}
+                                            </form>
+
+                                        </td>
+                                    </tr>
+
+                                {% endfor %}
+                            </tbody>
+
+                        </table>
+                    </div>
+
+                </div>
+            </div>
+
+        {% else %}
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-5 text-center">
+
+                    <i class="bi bi-plug fs-1 text-muted"></i>
+
+                    <h2 class="fs-5 mt-3">
+                        Nenhuma instalação cadastrada
+                    </h2>
+
+                    <p class="text-muted">
+                        Cadastre a primeira instalação de energia
+                        desta empresa para começar a lançar contas.
+                    </p>
+
+                    <a
+                        href="{% url 'companies:installation_create' company.id %}?next={{ request.get_full_path|urlencode }}"
+                        class="btn rounded-pill text-white px-4"
+                        style="background-color: var(--cor-interacao);"
+                    >
+                        Cadastrar instalação
+                    </a>
+
+                </div>
+            </div>
+
+        {% endif %}
+
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const alerts = document.querySelectorAll(
+                "#messages-container .alert"
+            );
+
+            alerts.forEach(function (alertElement) {
+                setTimeout(function () {
+                    const bootstrapAlert =
+                        bootstrap.Alert.getOrCreateInstance(alertElement);
+
+                    bootstrapAlert.close();
+                }, 3000);
+            });
+        });
+    </script>
+
+{% endblock %}

@@ -26,7 +26,7 @@ def calculation_create(request):
         )
 
         if form.is_valid():
-            company = form.cleaned_data["company"]
+            installation = form.cleaned_data["installation"]
             description = form.cleaned_data["description"]
             energy_bills = list(form.cleaned_data["energy_bills"])
 
@@ -73,7 +73,7 @@ def calculation_create(request):
 
                 with transaction.atomic():
                     saved_result = Results.objects.create(
-                        company=company,
+                        installation=installation,
                         mathematical_model=mathematical_model,
                         optimal_demand=result["optimal_demand"],
                         optimal_total_cost=decimal_with_two_places(
@@ -133,7 +133,8 @@ def calculation_create(request):
                     )
 
                 print("\n=== RESULTADO DO MODELO ===")
-                print("Empresa:", company.name)
+                print("Instalação:", installation.name)
+                print("Empresa:", installation.company.name)
                 print("Descrição:", description or "Sem descrição")
                 print("Modelo:", mathematical_model)
                 print("Epsilon:", mathematical_model.epsilon)
@@ -188,12 +189,15 @@ def calculation_create(request):
 
     else:
         company_id = request.GET.get("company")
+        installation_id = request.GET.get("installation")
 
         form = CalculationForm(
             user=request.user,
             company_id=company_id,
+            installation_id=installation_id,
             initial={
                 "company": company_id,
+                "installation": installation_id,
             },
         )
 
@@ -224,7 +228,7 @@ def result_detail(request, pk):
     result = get_object_or_404(
         Results.objects
         .select_related(
-            "company",
+            "installation__company",
             "mathematical_model",
         )
         .prefetch_related(
@@ -234,7 +238,7 @@ def result_detail(request, pk):
             )
         ),
         pk=pk,
-        company__owner=request.user,
+        installation__company__owner=request.user,
     )
 
     result_periods = list(
@@ -293,9 +297,9 @@ def result_detail(request, pk):
 def result_list(request):
     results = (
         Results.objects
-        .filter(company__owner=request.user)
+        .filter(installation__company__owner=request.user)
         .select_related(
-            "company",
+            "installation__company",
             "mathematical_model",
         )
         .annotate(

@@ -60,7 +60,7 @@
                 <div class="input-group">
                     {{ form.password1 }}
                     <button class="btn btn-outline-secondary" type="button" onclick="toggleSenha('id_password1', this)">
-                        👁
+                        <i class="bi bi-eye"></i>
                     </button>
                 </div>
                 {% if form.password1.errors %}
@@ -72,7 +72,7 @@
                 <div class="input-group">
                     {{ form.password2 }}
                     <button class="btn btn-outline-secondary" type="button" onclick="toggleSenha('id_password2', this)">
-                        👁
+                        <i class="bi bi-eye"></i>
                     </button>
                 </div>
                 {% if form.password2.errors %}
@@ -96,13 +96,20 @@
     <script>
         function toggleSenha(inputId, botao) {
             const input = document.getElementById(inputId);
+            const icone = botao.querySelector('i');
 
             if (input.type === 'password') {
                 input.type = 'text';
-                botao.style.opacity = '1';
+                if (icone) {
+                    icone.classList.remove('bi-eye');
+                    icone.classList.add('bi-eye-slash');
+                }
             } else {
                 input.type = 'password';
-                botao.style.opacity = '0.7';
+                if (icone) {
+                    icone.classList.remove('bi-eye-slash');
+                    icone.classList.add('bi-eye');
+                }
             }
         }
 

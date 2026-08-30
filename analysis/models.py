@@ -1,8 +1,8 @@
 from django.db import models
 
 class Results(models.Model):
-    company = models.ForeignKey(
-        'companies.Company',
+    installation = models.ForeignKey(
+        'companies.Installation',
         on_delete=models.CASCADE,
         related_name='results'
     )
@@ -116,7 +116,7 @@ class ResultPerPeriod(models.Model):
 
     def __str__(self):
         return (
-            f"{self.results.company.name} "
+            f"{self.results.installation.name} "
             f"- período {self.period}"
         )
 

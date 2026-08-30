@@ -12,7 +12,7 @@
 
             <p class="text-muted mb-0">
                 {{ energy_bill.month|stringformat:"02d" }}/{{ energy_bill.year }}
-                — {{ energy_bill.company.name }}
+                — {{ energy_bill.installation.name }}
             </p>
         </div>
 
@@ -143,7 +143,7 @@
                 <div class="d-flex justify-content-end gap-2 mt-4">
 
                     <a
-                        href="{% url 'energy:input_file_list' company_id=energy_bill.company_id %}"
+                        href="{{ cancel_url }}"
                         class="btn btn-outline-secondary rounded-pill px-4"
                     >
                         Cancelar

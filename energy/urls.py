@@ -11,7 +11,7 @@ urlpatterns = [
         name="input_file_company_list",
     ),
     path(
-        "arquivos/empresa/<int:company_id>/",
+        "arquivos/instalacao/<int:installation_id>/",
         views.input_file_list,
         name="input_file_list",
     ),
@@ -26,12 +26,12 @@ urlpatterns = [
         name="input_file_process"
     ),
     path(
-        "arquivos/empresa/<int:company_id>/processar-lote/",
+        "arquivos/instalacao/<int:installation_id>/processar-lote/",
         views.input_file_process_batch,
         name="input_file_process_batch",
     ),
     path(
-        "arquivos/empresa/<int:company_id>/revisar/",
+        "arquivos/instalacao/<int:installation_id>/revisar/",
         views.energy_bill_review_batch,
         name="energy_bill_review_batch",
     ),

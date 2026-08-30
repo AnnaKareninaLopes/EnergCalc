@@ -1,0 +1,146 @@
+{% extends "energcalc/system_base.html" %}
+
+{% block conteudo_painel %}
+
+<div class="container py-4">
+
+    <div class="d-flex justify-content-between align-items-start mb-4">
+
+        <div>
+
+            <p class="mb-1">
+                <a
+                    href="{{ next_url }}"
+                    class="text-decoration-none"
+                >
+                    <i class="bi bi-arrow-left me-1"></i>
+                    Voltar
+                </a>
+            </p>
+
+            <h1 class="fs-3 mb-1">
+
+                {% if is_editing %}
+                    Editar instalação
+                {% else %}
+                    Nova instalação
+                {% endif %}
+
+            </h1>
+
+            <p class="text-muted mb-0">
+
+                {% if is_editing %}
+                    Atualize os dados da instalação.
+                {% else %}
+                    Cadastre uma nova instalação de energia para esta empresa.
+                {% endif %}
+
+            </p>
+
+        </div>
+
+    </div>
+
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-body p-4">
+
+            <form method="post" novalidate>
+
+                {% csrf_token %}
+
+                <input type="hidden" name="next" value="{{ next_url }}">
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+
+                        {{ form.non_field_errors }}
+
+                    </div>
+                {% endif %}
+
+                <div class="row g-3">
+
+                    <div class="col-md-8">
+
+                        <label
+                            class="form-label"
+                            for="{{ form.name.id_for_label }}"
+                        >
+                            Nome da instalação
+                        </label>
+
+                        {{ form.name }}
+
+                        {% if form.name.errors %}
+                            <div class="text-danger small mt-1">
+
+                                {{ form.name.errors }}
+
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="col-md-4">
+
+                        <label
+                            class="form-label"
+                            for="{{ form.installation_number.id_for_label }}"
+                        >
+                            Número da instalação
+                        </label>
+
+                        {{ form.installation_number }}
+
+                        {% if form.installation_number.errors %}
+                            <div class="text-danger small mt-1">
+
+                                {{ form.installation_number.errors }}
+
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+                <hr class="my-4">
+
+                <div class="d-flex justify-content-end gap-2">
+
+                    <a
+                        href="{{ next_url }}"
+                        class="btn btn-outline-secondary rounded-pill px-4"
+                    >
+                        Cancelar
+                    </a>
+
+                    <button
+                        type="submit"
+                        class="btn rounded-pill text-white px-4"
+                        style="background-color: var(--cor-interacao);"
+                    >
+
+                        <i class="bi bi-check-lg me-1"></i>
+
+                        {% if is_editing %}
+                            Salvar alterações
+                        {% else %}
+                            Cadastrar instalação
+                        {% endif %}
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

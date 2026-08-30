@@ -182,7 +182,17 @@
             const menu = document.getElementById("menuLateral");
 
             botao.addEventListener("click", function() {
+                const vaiRecolher = !menu.classList.contains("recolhido");
+
                 menu.classList.toggle("recolhido");
+
+                if (vaiRecolher) {
+                    menu.querySelectorAll(".collapse.show").forEach(function(submenu) {
+                        bootstrap.Collapse.getOrCreateInstance(submenu, {
+                            toggle: false,
+                        }).hide();
+                    });
+                }
             });
 
             const alertas = document.querySelectorAll(".alert");

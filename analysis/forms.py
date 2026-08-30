@@ -1,6 +1,6 @@
 from django import forms
 
-from companies.models import Company
+from companies.models import Company, Installation
 from energy.models import EnergyBill
 
 
@@ -14,6 +14,17 @@ class CalculationForm(forms.Form):
         label="Empresa",
         queryset=Company.objects.none(),
         empty_label="Selecione uma empresa",
+        widget=forms.Select(
+            attrs={
+                "class": "form-select",
+            }
+        ),
+    )
+
+    installation = forms.ModelChoiceField(
+        label="Instalação",
+        queryset=Installation.objects.none(),
+        empty_label="Selecione uma instalação",
         widget=forms.Select(
             attrs={
                 "class": "form-select",
@@ -44,9 +55,12 @@ class CalculationForm(forms.Form):
         *args,
         user=None,
         company_id=None,
+        installation_id=None,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
+
+        self.single_installation = None
 
         companies = Company.objects.none()
 
@@ -64,6 +78,7 @@ class CalculationForm(forms.Form):
 
         if self.is_bound:
             company_id = self.data.get("company")
+            installation_id = self.data.get("installation")
 
         if not company_id:
             return
@@ -73,9 +88,34 @@ class CalculationForm(forms.Form):
         if not company:
             return
 
+        installations = (
+            Installation.objects
+            .filter(
+                company=company,
+                is_active=True,
+            )
+            .order_by("name")
+        )
+
+        self.fields["installation"].queryset = installations
+
+        if not installation_id and installations.count() == 1:
+            installation_id = installations.first().pk
+
+            if not self.is_bound:
+                self.initial["installation"] = installation_id
+
+        if not installation_id:
+            return
+
+        installation = installations.filter(pk=installation_id).first()
+
+        if not installation:
+            return
+
         self.fields["energy_bills"].queryset = (
             EnergyBill.objects
-            .filter(company=company)
-            .select_related("company")
+            .filter(installation=installation)
+            .select_related("installation")
             .order_by("year", "month")
         )
