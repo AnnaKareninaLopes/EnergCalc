@@ -106,15 +106,17 @@
                 <div class="card-body p-4">
 
                     <div class="text-muted small mb-2">
-                        Períodos analisados
+                        Período analisado
                     </div>
 
                     <div class="fs-2 fw-semibold">
-                        {{ result.result_per_period.count }}
+                        {{ analyzed_period }}
                     </div>
 
                     <div class="text-muted small mt-2">
-                        contas de energia selecionadas
+                        {{ period_count }}
+                        conta{{ period_count|pluralize }} de energia
+                        selecionada{{ period_count|pluralize }}
                     </div>
 
                 </div>
@@ -422,6 +424,15 @@
 
         </div>
     </div>
+
+    <p class="text-muted small mt-4 mb-0">
+        <i class="bi bi-info-circle me-1"></i>
+        Os valores apresentados são estimativas calculadas a partir das
+        contas de energia informadas e do modelo matemático utilizado.
+        Eles não substituem a análise técnica da distribuidora ou de um
+        profissional habilitado, e não nos responsabilizamos por decisões
+        tomadas com base nestes resultados.
+    </p>
 
 </div>
 

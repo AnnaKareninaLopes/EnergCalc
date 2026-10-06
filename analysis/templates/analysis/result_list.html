@@ -47,7 +47,7 @@
                                 </th>
 
                                 <th class="py-3">
-                                    Períodos
+                                    Período analisado
                                 </th>
 
                                 <th class="py-3">
@@ -96,8 +96,11 @@
                                     </td>
 
                                     <td>
-                                        {{ result.period_count }}
-                                        período{{ result.period_count|pluralize }}
+                                        {{ result.analyzed_period|default:"—" }}
+                                        <div class="small text-muted">
+                                            {{ result.period_count }}
+                                            conta{{ result.period_count|pluralize }}
+                                        </div>
                                     </td>
 
                                     <td>
