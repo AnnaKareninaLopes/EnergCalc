@@ -6,7 +6,7 @@ from django.shortcuts import (
     get_object_or_404,
 )
 from django.db import transaction
-from django.db.models import Prefetch, Count
+from django.db.models import Prefetch, Count, F, Max, Min
 
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -207,12 +207,26 @@ def calculation_create(request):
         .exists()
     )
 
+    energy_bills_by_year = {}
+
+    for checkbox, bill in zip(
+        form["energy_bills"],
+        form.fields["energy_bills"].queryset,
+    ):
+        energy_bills_by_year.setdefault(bill.year, []).append(checkbox)
+
+    energy_bills_by_year = sorted(
+        energy_bills_by_year.items(),
+        reverse=True,
+    )
+
     return render(
         request,
         "analysis/calculation_form.html",
         {
             "form": form,
             "energy_bills_available": energy_bills_available,
+            "energy_bills_by_year": energy_bills_by_year,
         },
     )
 
@@ -279,11 +293,19 @@ def result_detail(request, pk):
         for _ in result_periods
     ]
 
+    analyzed_period = (
+        f"{chart_labels[0]} a {chart_labels[-1]}"
+        if len(chart_labels) > 1
+        else chart_labels[0] if chart_labels else "—"
+    )
+
     return render(
         request,
         "analysis/result_detail.html",
         {
             "result": result,
+            "analyzed_period": analyzed_period,
+            "period_count": len(result_periods),
             "chart_labels": chart_labels,
             "measured_demands": measured_demands,
             "actual_contracted_demands": actual_contracted_demands,
@@ -305,10 +327,35 @@ def result_list(request):
         .annotate(
             period_count=Count(
                 "result_per_period"
-            )
+            ),
+            # ano * 100 + mês (ex.: 202403) permite achar o primeiro
+            # e o último mês com um único Min/Max
+            first_period=Min(
+                F("result_per_period__bill_year") * 100
+                + F("result_per_period__bill_month")
+            ),
+            last_period=Max(
+                F("result_per_period__bill_year") * 100
+                + F("result_per_period__bill_month")
+            ),
         )
         .order_by("-created_at")
     )
+
+    def format_period(value):
+        year, month = divmod(value, 100)
+        return f"{month:02d}/{year}"
+
+    for result in results:
+        if result.first_period is None:
+            result.analyzed_period = None
+        elif result.first_period == result.last_period:
+            result.analyzed_period = format_period(result.first_period)
+        else:
+            result.analyzed_period = (
+                f"{format_period(result.first_period)} a "
+                f"{format_period(result.last_period)}"
+            )
 
     return render(
         request,

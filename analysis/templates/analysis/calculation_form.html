@@ -100,41 +100,97 @@
 
                         <div class="mb-4">
 
-                            <div class="d-flex justify-content-between mb-3">
-                                <div>
-                                    <h2 class="fs-5 mb-1">
-                                        Contas disponíveis
-                                    </h2>
+                            <div class="mb-3">
+                                <h2 class="fs-5 mb-1">
+                                    Contas disponíveis
+                                </h2>
 
-                                    <p class="text-muted small mb-0">
-                                        Marque os períodos que serão analisados.
-                                    </p>
-                                </div>
-
-                                <button
-                                    type="button"
-                                    id="selectAllBills"
-                                    class="btn btn-sm btn-outline-primary rounded-pill "
-                                >
-                                    Selecionar todas
-                                </button>
+                                <p class="text-muted small mb-0">
+                                    Abra o ano e marque os períodos que serão analisados.
+                                </p>
                             </div>
 
                             {% if energy_bills_available %}
 
-                                <div class="row g-3">
-                                    {% for checkbox in form.energy_bills %}
+                                <div class="mb-3">
+                                    <label class="form-label small text-muted mb-2">
+                                        Contas selecionadas
+                                    </label>
 
-                                        <div class="col-12 col-md-4 col-lg-3">
-                                            <div class="border rounded p-3 h-100">
-                                                <div class="form-check mb-0">
-                                                    {{ checkbox.tag }}
-                                                    <label
-                                                        class="form-check-label fw-semibold"
-                                                        for="{{ checkbox.id_for_label }}"
+                                    <div
+                                        id="selectedBillsSummary"
+                                        class="d-flex flex-wrap gap-2 p-2 border rounded"
+                                    >
+                                        <span class="text-muted small">
+                                            Nenhuma conta selecionada ainda.
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="accordion" id="energyBillsAccordion">
+                                    {% for year, checkboxes in energy_bills_by_year %}
+
+                                        <div class="accordion-item">
+                                            <h2 class="accordion-header">
+                                                <button
+                                                    class="accordion-button collapsed"
+                                                    type="button"
+                                                    data-bs-toggle="collapse"
+                                                    data-bs-target="#year-panel-{{ year }}"
+                                                >
+                                                    {{ year }}
+
+                                                    <span
+                                                        class="badge rounded-pill bg-secondary text-white ms-2"
+                                                        data-year-count="{{ year }}"
                                                     >
-                                                        {{ checkbox.choice_label }}
-                                                    </label>
+                                                        Nenhuma selecionada
+                                                    </span>
+                                                </button>
+                                            </h2>
+
+                                            <div
+                                                id="year-panel-{{ year }}"
+                                                class="accordion-collapse collapse"
+                                            >
+                                                <div class="accordion-body">
+                                                    <div class="d-flex justify-content-end gap-2 mb-3">
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-sm btn-outline-primary rounded-pill select-year-bills"
+                                                            data-year="{{ year }}"
+                                                        >
+                                                            Selecionar todas
+                                                        </button>
+
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-sm btn-outline-secondary rounded-pill d-none deselect-year-bills"
+                                                            data-year="{{ year }}"
+                                                        >
+                                                            Desmarcar todas
+                                                        </button>
+                                                    </div>
+
+                                                    <div class="row g-3">
+                                                        {% for checkbox in checkboxes %}
+
+                                                            <div class="col-12 col-md-4 col-lg-3">
+                                                                <div class="border rounded p-3 h-100">
+                                                                    <div class="form-check mb-0">
+                                                                        {{ checkbox.tag }}
+                                                                        <label
+                                                                            class="form-check-label fw-semibold"
+                                                                            for="{{ checkbox.id_for_label }}"
+                                                                        >
+                                                                            {{ checkbox.choice_label }}
+                                                                        </label>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                        {% endfor %}
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
@@ -206,25 +262,158 @@
                 }
             });
 
-            const selectAllButton = document.getElementById("selectAllBills");
+            const selectedBillsSummary = document.getElementById(
+                "selectedBillsSummary"
+            );
 
-            selectAllButton?.addEventListener("click", function () {
-                const checkboxes = document.querySelectorAll(
+            function allBillCheckboxes() {
+                return document.querySelectorAll(
                     'input[name="energy_bills"]'
                 );
+            }
 
-                const allSelected = Array.from(checkboxes).every(
+            function yearCheckboxes(year) {
+                const panel = document.getElementById(`year-panel-${year}`);
+
+                return panel
+                    ? panel.querySelectorAll('input[name="energy_bills"]')
+                    : [];
+            }
+
+            function billLabel(checkbox) {
+                const label = document.querySelector(
+                    `label[for="${checkbox.id}"]`
+                );
+
+                return label ? label.textContent.trim() : checkbox.value;
+            }
+
+            function updateYearControls() {
+                document.querySelectorAll("[data-year-count]").forEach(
+                    function (badge) {
+                        const year = badge.getAttribute("data-year-count");
+
+                        const checkedCount = Array.from(
+                            yearCheckboxes(year)
+                        ).filter(checkbox => checkbox.checked).length;
+
+                        badge.textContent = checkedCount > 0
+                            ? `${checkedCount} selecionada${checkedCount > 1 ? "s" : ""}`
+                            : "Nenhuma selecionada";
+
+                        badge.classList.toggle(
+                            "bg-secondary", checkedCount === 0
+                        );
+
+                        badge.classList.toggle(
+                            "bg-primary", checkedCount > 0
+                        );
+
+                        const deselectButton = document.querySelector(
+                            `.deselect-year-bills[data-year="${year}"]`
+                        );
+
+                        deselectButton?.classList.toggle(
+                            "d-none", checkedCount === 0
+                        );
+                    }
+                );
+            }
+
+            function renderSelectedSummary() {
+                if (!selectedBillsSummary) {
+                    return;
+                }
+
+                const checked = Array.from(allBillCheckboxes()).filter(
                     checkbox => checkbox.checked
                 );
 
-                checkboxes.forEach(function (checkbox) {
-                    checkbox.checked = !allSelected;
-                });
+                if (checked.length === 0) {
+                    selectedBillsSummary.innerHTML =
+                        '<span class="text-muted small">' +
+                        "Nenhuma conta selecionada ainda." +
+                        "</span>";
 
-                this.textContent = allSelected
-                    ? "Selecionar todas"
-                    : "Desmarcar todas";
+                    return;
+                }
+
+                selectedBillsSummary.innerHTML = "";
+
+                checked.forEach(function (checkbox) {
+                    const badge = document.createElement("span");
+
+                    badge.className =
+                        "badge rounded-pill bg-primary text-white " +
+                        "d-inline-flex align-items-center gap-1";
+
+                    badge.textContent = billLabel(checkbox);
+
+                    const removeButton = document.createElement("button");
+                    removeButton.type = "button";
+                    removeButton.className = "btn-close btn-close-white";
+                    removeButton.style.fontSize = "0.55rem";
+                    removeButton.setAttribute("aria-label", "Remover");
+                    removeButton.dataset.billId = checkbox.id;
+
+                    badge.appendChild(removeButton);
+                    selectedBillsSummary.appendChild(badge);
+                });
+            }
+
+            function refreshBillsUI() {
+                updateYearControls();
+                renderSelectedSummary();
+            }
+
+            document.querySelectorAll(".select-year-bills").forEach(
+                function (button) {
+                    button.addEventListener("click", function () {
+                        yearCheckboxes(button.dataset.year).forEach(
+                            checkbox => checkbox.checked = true
+                        );
+
+                        refreshBillsUI();
+                    });
+                }
+            );
+
+            document.querySelectorAll(".deselect-year-bills").forEach(
+                function (button) {
+                    button.addEventListener("click", function () {
+                        yearCheckboxes(button.dataset.year).forEach(
+                            checkbox => checkbox.checked = false
+                        );
+
+                        refreshBillsUI();
+                    });
+                }
+            );
+
+            allBillCheckboxes().forEach(function (checkbox) {
+                checkbox.addEventListener("change", refreshBillsUI);
             });
+
+            selectedBillsSummary?.addEventListener("click", function (event) {
+                const removeButton = event.target.closest(
+                    "button[data-bill-id]"
+                );
+
+                if (!removeButton) {
+                    return;
+                }
+
+                const checkbox = document.getElementById(
+                    removeButton.dataset.billId
+                );
+
+                if (checkbox) {
+                    checkbox.checked = false;
+                    refreshBillsUI();
+                }
+            });
+
+            refreshBillsUI();
         });
     </script>
 
