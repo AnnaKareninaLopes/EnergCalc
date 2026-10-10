@@ -112,6 +112,15 @@
 
                             {% if energy_bills_available %}
 
+                                <div class="alert alert-info small d-flex gap-2 mb-3">
+                                    <i class="bi bi-info-circle-fill"></i>
+                                    <div>
+                                        O ideal para o modelo é analisar os <strong>últimos 12 meses</strong>,
+                                        que cobrem um ano completo de consumo. Por isso, eles já vêm marcados.
+                                        Você pode alterar a seleção se quiser.
+                                    </div>
+                                </div>
+
                                 <div class="mb-3">
                                     <label class="form-label small text-muted mb-2">
                                         Contas selecionadas
@@ -288,6 +297,12 @@
                 return label ? label.textContent.trim() : checkbox.value;
             }
 
+            function billYear(checkbox) {
+                const panel = checkbox.closest(".accordion-collapse");
+
+                return Number(panel.id.replace("year-panel-", ""));
+            }
+
             function updateYearControls() {
                 document.querySelectorAll("[data-year-count]").forEach(
                     function (badge) {
@@ -325,9 +340,9 @@
                     return;
                 }
 
-                const checked = Array.from(allBillCheckboxes()).filter(
-                    checkbox => checkbox.checked
-                );
+                const checked = Array.from(allBillCheckboxes())
+                    .filter(checkbox => checkbox.checked)
+                    .sort((a, b) => billYear(a) - billYear(b));
 
                 if (checked.length === 0) {
                     selectedBillsSummary.innerHTML =
@@ -412,6 +427,16 @@
                     refreshBillsUI();
                 }
             });
+
+            document
+                .querySelectorAll("#energyBillsAccordion .accordion-collapse")
+                .forEach(function (painel) {
+                    if (painel.querySelector("input[type=checkbox]:checked")) {
+                        bootstrap.Collapse.getOrCreateInstance(painel, {
+                            toggle: false,
+                        }).show();
+                    }
+                });
 
             refreshBillsUI();
         });

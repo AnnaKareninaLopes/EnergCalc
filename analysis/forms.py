@@ -119,3 +119,17 @@ class CalculationForm(forms.Form):
             .select_related("installation")
             .order_by("year", "month")
         )
+
+        if not self.is_bound:
+            contas = self.fields["energy_bills"].queryset
+            mais_recente = contas.order_by("-year", "-month").first()
+
+            if mais_recente:
+                fim = mais_recente.year * 12 + mais_recente.month
+                inicio = fim - 11
+
+                self.initial["energy_bills"] = [
+                    conta.pk
+                    for conta in contas
+                    if inicio <= conta.year * 12 + conta.month <= fim
+                ]
