@@ -208,6 +208,14 @@ class EnergyBillForm(forms.ModelForm):
             ),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        for campo in ("demand_with_icms_unit_price", "demand_without_icms_unit_price"):
+            valor = self.initial.get(campo)
+            if valor is not None:
+                self.initial[campo] = format(valor, "f")
+
 
 class EnergyBillReviewForm(EnergyBillForm):
     class Meta(EnergyBillForm.Meta):

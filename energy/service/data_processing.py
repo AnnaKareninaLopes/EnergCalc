@@ -103,23 +103,31 @@ def organiza_dados(pagina):
             pagina["valor demanda_energia 1"]
         )
 
-        dados["demanda_ICMS"] = (
-            pagina["demanda_energia 2"]
-        )
+        if pagina["nome demanda_energia 2"] == "Demanda Ativa HFP":
 
-        dados["valor_demanda_ICMS"] = (
-            pagina["valor demanda_energia 2"]
-        )
+            dados["demanda_ICMS"] = (
+                pagina["demanda_energia 2"]
+            )
 
-        dados["aliq_icms"] = (
-            pagina["aliquota_icms"]
-        )
+            dados["valor_demanda_ICMS"] = (
+                pagina["valor demanda_energia 2"]
+            )
+
+            dados["aliq_icms"] = (
+                pagina["aliquota_icms"]
+            )
+
+        else:
+
+            dados["demanda_ICMS"] = "0"
+            dados["valor_demanda_ICMS"] = "0"
+            dados["aliq_icms"] = "0"
 
     elif nome_demanda == "Demanda Ativa HFP":
 
         valor_sem_ICMS = calcular_valor_sem_aliquota(
             pagina["valor demanda_energia 1"],
-            pagina["aliquota_icms"],
+            pagina["aliquota_icms_1"],
         )
 
         dados["demanda_s_ICMS"] = "0"
@@ -137,7 +145,7 @@ def organiza_dados(pagina):
         )
 
         dados["aliq_icms"] = (
-            pagina["aliquota_icms"]
+            pagina["aliquota_icms_1"]
         )
 
     dados["demanda_contratada"] = (

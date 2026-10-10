@@ -56,26 +56,17 @@ def calculate_optimal_demand(
         lowBound=0,
     )
 
-    demand_excess = pl.LpVariable.dicts(
-        "u",
-        range(number_of_periods),
-        lowBound=0,
-    )
-
     unused_demand = pl.LpVariable.dicts(
         "d_s",
         range(number_of_periods),
+        cat="Integer",
         lowBound=0,
     )
 
     model += lpSum(
         (
             prices_without_icms[t] * unused_demand[t]
-            + prices_with_icms[t]
-            * (
-                quantities_with_icms[t]
-                + demand_excess[t]
-            )
+            + prices_with_icms[t] * quantities_with_icms[t]
             + penalty_factor
             * prices_with_icms[t]
             * penalty_excess[t]
@@ -93,11 +84,6 @@ def calculate_optimal_demand(
         model += (
             big_m * (1 - penalty_activated[t])
             + penalty_excess[t]
-            >= quantities_with_icms[t] - optimal_demand
-        )
-
-        model += (
-            demand_excess[t]
             >= quantities_with_icms[t] - optimal_demand
         )
 

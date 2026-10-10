@@ -46,6 +46,10 @@ AREAS = {
         432, 253, 451, 261
     ),
 
+    "aliquota_icms_1": (
+        432, 244, 451, 252
+    ),
+
     # Demanda fora ponta
     "demanda_fora_ponta": (
         242, 439, 314, 448

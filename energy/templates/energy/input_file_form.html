@@ -65,6 +65,11 @@
                     {% endfor %}
                 </div>
 
+                <div class="alert alert-warning small d-flex gap-2 mb-3">
+                  <i class="bi bi-exclamation-triangle-fill"></i>
+                  <div>Envie apenas contas da instalação selecionada. Contas de outra instalação no mesmo mês substituem as já cadastradas.</div>
+                </div>
+
                 <div class="mb-3">
                     <label
                         for="{{ form.original_files.id_for_label }}"
