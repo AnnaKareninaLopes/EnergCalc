@@ -10,6 +10,11 @@
     height: 100% !important;
 }
 
+.chart-container-compact {
+    height: 420px;
+    min-height: 420px;
+}
+
 @media print {
     @page {
         size: A4 portrait;
@@ -62,6 +67,11 @@
     .table-responsive {
         width: 100% !important;
         overflow: visible !important;
+    }
+
+    /* Na impressão, a tabela de períodos aparece mesmo recolhida. */
+    #periodsTable.collapse {
+        display: block !important;
     }
 
     .chart-print-container {

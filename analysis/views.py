@@ -12,7 +12,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from .forms import CalculationForm
 from .services.calculation_data import build_model_data
-from .services.optimization import calculate_optimal_demand
+from .services.optimization import calculate_optimal_demand, period_cost
 from .models import Results, ResultPerPeriod
 from core.models import MathematicalModel
 
@@ -283,6 +283,36 @@ def result_detail(request, pk):
         for _ in result_periods
     ]
 
+    # Demanda contratada atual = a da última conta do período.
+    # Mínima e máxima mostram se o contrato mudou no meio do período.
+    contracted_values = [
+        demand
+        for demand in actual_contracted_demands
+        if demand is not None
+    ]
+
+    current_contracted_demand = None
+    min_contracted_demand = None
+    max_contracted_demand = None
+    demand_difference = None
+    demand_difference_abs = None
+    demand_difference_percent = None
+
+    if contracted_values:
+        current_contracted_demand = contracted_values[-1]
+        min_contracted_demand = min(contracted_values)
+        max_contracted_demand = max(contracted_values)
+
+        demand_difference = (
+            result.optimal_demand - current_contracted_demand
+        )
+        demand_difference_abs = abs(demand_difference)
+
+        if current_contracted_demand > 0:
+            demand_difference_percent = (
+                100 * demand_difference_abs / current_contracted_demand
+            )
+
     penalty_limit = float(
         result.optimal_demand
         * (1 + result.mathematical_model.epsilon)
@@ -292,6 +322,39 @@ def result_detail(request, pk):
         penalty_limit
         for _ in result_periods
     ]
+
+    penalty_factor = float(result.mathematical_model.penalty_factor)
+    penalty_tolerance = float(result.mathematical_model.epsilon)
+
+    actual_costs = []
+    optimal_costs = []
+
+    for item in result_periods:
+        measured = item.measured_demand_used or 0
+        price_with_icms = float(item.price_with_icms or 0)
+        price_without_icms = float(item.price_without_icms or 0)
+
+        actual_costs.append(
+            period_cost(
+                item.contracted_demand_used or 0,
+                measured,
+                price_with_icms,
+                price_without_icms,
+                penalty_factor,
+                penalty_tolerance,
+            )
+        )
+
+        optimal_costs.append(
+            period_cost(
+                result.optimal_demand,
+                measured,
+                price_with_icms,
+                price_without_icms,
+                penalty_factor,
+                penalty_tolerance,
+            )
+        )
 
     analyzed_period = (
         f"{chart_labels[0]} a {chart_labels[-1]}"
@@ -311,6 +374,14 @@ def result_detail(request, pk):
             "actual_contracted_demands": actual_contracted_demands,
             "optimal_demands": optimal_demands,
             "penalty_limits": penalty_limits,
+            "actual_costs": actual_costs,
+            "optimal_costs": optimal_costs,
+            "current_contracted_demand": current_contracted_demand,
+            "min_contracted_demand": min_contracted_demand,
+            "max_contracted_demand": max_contracted_demand,
+            "demand_difference": demand_difference,
+            "demand_difference_abs": demand_difference_abs,
+            "demand_difference_percent": demand_difference_percent,
         },
     )
 

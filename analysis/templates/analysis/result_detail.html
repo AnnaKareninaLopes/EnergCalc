@@ -12,7 +12,7 @@
 
 <div class="container-fluid py-4">
 
-    <div class="d-flex justify-content-between align-items-start mb-4">
+    <div class="d-flex flex-wrap gap-3 justify-content-between align-items-start mb-4">
 
         <div>
             <h1 class="fs-3 mb-1">
@@ -27,7 +27,7 @@
             </p>
         </div>
 
-        <div class="d-flex gap-2 d-print-none">
+        <div class="d-flex flex-wrap gap-2 d-print-none">
 
             <a
                 href="{% url 'analysis:result_list' %}"
@@ -60,7 +60,33 @@
 
     <div class="row g-4 mb-4">
 
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+
+                    <div class="text-muted small mb-2">
+                        Demanda contratada atual
+                    </div>
+
+                    <div class="fs-2 fw-semibold">
+                        {{ current_contracted_demand|default:"—" }} kW
+                    </div>
+
+                    <div class="text-muted small mt-2">
+                        Conforme a última conta
+
+                        {% if min_contracted_demand != max_contracted_demand %}
+                            <br>
+                            Variou entre {{ min_contracted_demand }}
+                            e {{ max_contracted_demand }} kW no período
+                        {% endif %}
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body p-4">
 
@@ -68,19 +94,37 @@
                         Demanda ótima
                     </div>
 
-                    <div class="fs-2 fw-semibold">
+                    <div class="fs-2 fw-semibold text-success">
                         {{ result.optimal_demand }} kW
                     </div>
 
                     <div class="text-muted small mt-2">
-                        Contratação única recomendada
+                        {% if demand_difference is None %}
+                            Contratação única recomendada
+                        {% elif demand_difference > 0 %}
+                            <i class="bi bi-arrow-up"></i>
+                            {{ demand_difference_abs }} kW
+                            {% if demand_difference_percent is not None %}
+                                (+{{ demand_difference_percent|floatformat:1 }}%)
+                            {% endif %}
+                            em relação à atual
+                        {% elif demand_difference < 0 %}
+                            <i class="bi bi-arrow-down"></i>
+                            {{ demand_difference_abs }} kW
+                            {% if demand_difference_percent is not None %}
+                                (−{{ demand_difference_percent|floatformat:1 }}%)
+                            {% endif %}
+                            em relação à atual
+                        {% else %}
+                            Igual à contratação atual
+                        {% endif %}
                     </div>
 
                 </div>
             </div>
         </div>
 
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body p-4">
 
@@ -101,7 +145,7 @@
             </div>
         </div>
 
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body p-4">
 
@@ -154,6 +198,103 @@
 
             <div class="chart-print-container">
                 <canvas id="demandChart"></canvas>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-header bg-white border-0 p-4 pb-0 d-flex flex-wrap gap-3 justify-content-between align-items-start">
+
+            <div>
+                <h2 class="fs-5 mb-1">
+                    Demanda paga por mês
+                </h2>
+
+                <p class="text-muted small mb-0">
+                    Parte utilizada, parte contratada e não utilizada, e ultrapassagens.
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 d-print-none">
+
+                <div class="btn-group btn-group-sm" role="group">
+                    <input
+                        type="radio"
+                        class="btn-check"
+                        name="breakdownScenario"
+                        id="breakdownActual"
+                        value="actual"
+                        checked
+                    >
+                    <label class="btn btn-outline-secondary" for="breakdownActual">
+                        Contratação atual
+                    </label>
+
+                    <input
+                        type="radio"
+                        class="btn-check"
+                        name="breakdownScenario"
+                        id="breakdownOptimal"
+                        value="optimal"
+                    >
+                    <label class="btn btn-outline-success" for="breakdownOptimal">
+                        Contratação otimizada
+                    </label>
+                </div>
+
+                <button
+                    type="button"
+                    id="downloadBreakdownChartBtn"
+                    class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                >
+                    <i class="bi bi-image me-1"></i>
+                    Baixar imagem
+                </button>
+
+            </div>
+
+        </div>
+
+        <div class="card-body p-4">
+
+            <div class="chart-print-container chart-container-compact">
+                <canvas id="breakdownChart"></canvas>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-header bg-white border-0 p-4 pb-0 d-flex justify-content-between align-items-start">
+
+            <div>
+                <h2 class="fs-5 mb-1">
+                    Custo da demanda por mês
+                </h2>
+
+                <p class="text-muted small mb-0">
+                    Valor pago com a contratação atual e valor estimado com a contratação otimizada.
+                </p>
+            </div>
+
+            <button
+                type="button"
+                id="downloadCostChartBtn"
+                class="btn btn-sm btn-outline-secondary rounded-pill px-3 d-print-none"
+            >
+                <i class="bi bi-image me-1"></i>
+                Baixar imagem
+            </button>
+
+        </div>
+
+        <div class="card-body p-4">
+
+            <div class="chart-print-container chart-container-compact">
+                <canvas id="costChart"></canvas>
             </div>
 
         </div>
@@ -266,19 +407,33 @@
 
     <div class="card border-0 shadow-sm mb-4">
 
-        <div class="card-header bg-white border-0 p-4 pb-0">
+        <div class="card-header bg-white border-0 p-4 d-flex justify-content-between align-items-start">
 
-            <h2 class="fs-5 mb-1">
-                Períodos utilizados
-            </h2>
+            <div>
+                <h2 class="fs-5 mb-1">
+                    Períodos utilizados
+                </h2>
 
-            <p class="text-muted small mb-0">
-                Contas consideradas na execução do modelo.
-            </p>
+                <p class="text-muted small mb-0">
+                    Contas consideradas na execução do modelo.
+                </p>
+            </div>
+
+            <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary rounded-pill px-3 d-print-none"
+                data-bs-toggle="collapse"
+                data-bs-target="#periodsTable"
+                aria-expanded="false"
+                aria-controls="periodsTable"
+            >
+                <i class="bi bi-list-ul me-1"></i>
+                Ver detalhes
+            </button>
 
         </div>
 
-        <div class="card-body p-0 pt-3">
+        <div class="card-body p-0 collapse" id="periodsTable">
 
             <div class="table-responsive">
 
@@ -441,6 +596,8 @@
     {{ actual_contracted_demands|json_script:"actual-contracted-demands" }}
     {{ optimal_demands|json_script:"optimal-demands" }}
     {{ penalty_limits|json_script:"penalty-limits" }}
+    {{ actual_costs|json_script:"actual-costs" }}
+    {{ optimal_costs|json_script:"optimal-costs" }}
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
@@ -474,6 +631,34 @@
             const penaltyLimits = JSON.parse(
                 document.getElementById("penalty-limits").textContent
             );
+
+            const actualCosts = JSON.parse(
+                document.getElementById("actual-costs").textContent
+            );
+
+            const optimalCosts = JSON.parse(
+                document.getElementById("optimal-costs").textContent
+            );
+
+            // Fundo branco para a imagem baixada não ficar transparente.
+            const whiteBackgroundPlugin = {
+                id: "whiteBackground",
+                beforeDraw: function (chart) {
+                    const ctx = chart.canvas.getContext("2d");
+                    ctx.save();
+                    ctx.globalCompositeOperation = "destination-over";
+                    ctx.fillStyle = "white";
+                    ctx.fillRect(0, 0, chart.width, chart.height);
+                    ctx.restore();
+                },
+            };
+
+            function formatCurrency(value) {
+                return value.toLocaleString("pt-BR", {
+                    style: "currency",
+                    currency: "BRL",
+                });
+            }
 
             const demandChart = new Chart(canvas, {
                 type: "bar",
@@ -560,44 +745,229 @@
                     },
                 },
 
-                plugins: [
-                    {
-                        id: "whiteBackground",
-                        beforeDraw: function (chart) {
-                            const ctx = chart.canvas.getContext("2d");
-                            ctx.save();
-                            ctx.globalCompositeOperation = "destination-over";
-                            ctx.fillStyle = "white";
-                            ctx.fillRect(0, 0, chart.width, chart.height);
-                            ctx.restore();
-                        },
-                    },
-                ],
+                plugins: [whiteBackgroundPlugin],
             });
 
-            // Avisa o Chart.js para recalcular o tamanho do gráfico
+            // Demanda paga por mês (barras empilhadas).
+            // Cada fatia vem de period_cost na view.
+            function breakdownData(costs, field) {
+                return costs.map(cost => cost[field]);
+            }
+
+            const breakdownChart = new Chart(
+                document.getElementById("breakdownChart"),
+                {
+                    type: "bar",
+
+                    data: {
+                        labels: labels,
+
+                        datasets: [
+                            {
+                                label: "Utilizada",
+                                data: breakdownData(actualCosts, "used_demand"),
+                                backgroundColor: "rgba(54, 162, 235, 0.75)",
+                            },
+                            {
+                                label: "Contratada e não utilizada",
+                                data: breakdownData(actualCosts, "unused_demand"),
+                                backgroundColor: "rgba(108, 117, 125, 0.45)",
+                            },
+                            {
+                                label: "Acima do contratado (dentro da tolerância)",
+                                data: breakdownData(actualCosts, "tolerated_excess"),
+                                backgroundColor: "rgba(255, 193, 7, 0.8)",
+                            },
+                            {
+                                label: "Ultrapassagem com multa",
+                                data: breakdownData(actualCosts, "penalized_excess"),
+                                backgroundColor: "rgba(220, 53, 69, 0.8)",
+                            },
+                        ],
+                    },
+
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+
+                        interaction: {
+                            mode: "index",
+                            intersect: false,
+                        },
+
+                        scales: {
+                            x: {
+                                stacked: true,
+                            },
+
+                            y: {
+                                stacked: true,
+                                beginAtZero: true,
+
+                                title: {
+                                    display: true,
+                                    text: "Demanda (kW)",
+                                },
+                            },
+                        },
+
+                        plugins: {
+                            legend: {
+                                position: "bottom",
+                            },
+
+                            tooltip: {
+                                // Não mostra fatias zeradas no tooltip.
+                                filter: item => item.raw > 0,
+
+                                callbacks: {
+                                    label: item =>
+                                        `${item.dataset.label}: ${item.raw} kW`,
+                                },
+                            },
+                        },
+                    },
+
+                    plugins: [whiteBackgroundPlugin],
+                }
+            );
+
+            // Troca entre contratação atual e otimizada.
+            document
+                .querySelectorAll('input[name="breakdownScenario"]')
+                .forEach(function (radio) {
+                    radio.addEventListener("change", function () {
+                        const costs = this.value === "optimal"
+                            ? optimalCosts
+                            : actualCosts;
+
+                        const fields = [
+                            "used_demand",
+                            "unused_demand",
+                            "tolerated_excess",
+                            "penalized_excess",
+                        ];
+
+                        breakdownChart.data.datasets.forEach(
+                            function (dataset, index) {
+                                dataset.data = breakdownData(
+                                    costs,
+                                    fields[index]
+                                );
+                            }
+                        );
+
+                        breakdownChart.update();
+                    });
+                });
+
+            // Custo da demanda por mês: atual x otimizada.
+            const costChart = new Chart(
+                document.getElementById("costChart"),
+                {
+                    type: "bar",
+
+                    data: {
+                        labels: labels,
+
+                        datasets: [
+                            {
+                                label: "Contratação atual",
+                                data: breakdownData(actualCosts, "total_cost"),
+                                backgroundColor: "rgba(108, 117, 125, 0.6)",
+                            },
+                            {
+                                label: "Contratação otimizada",
+                                data: breakdownData(optimalCosts, "total_cost"),
+                                backgroundColor: "rgba(25, 135, 84, 0.75)",
+                            },
+                        ],
+                    },
+
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+
+                        interaction: {
+                            mode: "index",
+                            intersect: false,
+                        },
+
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+
+                                title: {
+                                    display: true,
+                                    text: "Custo (R$)",
+                                },
+
+                                ticks: {
+                                    callback: value => formatCurrency(value),
+                                },
+                            },
+                        },
+
+                        plugins: {
+                            legend: {
+                                position: "bottom",
+                            },
+
+                            tooltip: {
+                                callbacks: {
+                                    label: item =>
+                                        `${item.dataset.label}: ${formatCurrency(item.raw)}`,
+
+                                    footer: function (items) {
+                                        const index = items[0].dataIndex;
+                                        const difference =
+                                            actualCosts[index].total_cost
+                                            - optimalCosts[index].total_cost;
+
+                                        return `Diferença: ${formatCurrency(difference)}`;
+                                    },
+                                },
+                            },
+                        },
+                    },
+
+                    plugins: [whiteBackgroundPlugin],
+                }
+            );
+
+            const charts = [demandChart, breakdownChart, costChart];
+
+            // Avisa o Chart.js para recalcular o tamanho dos gráficos
             // quando o CSS de impressão muda o tamanho do container,
             // e para voltar ao tamanho normal depois de imprimir.
             window.addEventListener("beforeprint", function () {
                 setTimeout(function () {
-                    demandChart.resize();
+                    charts.forEach(chart => chart.resize());
                 }, 100);
             });
 
             window.addEventListener("afterprint", function () {
-                demandChart.resize();
+                charts.forEach(chart => chart.resize());
             });
 
-            const downloadButton = document.getElementById("downloadChartBtn");
+            function downloadChart(buttonId, chart, suffix) {
+                const button = document.getElementById(buttonId);
 
-            if (downloadButton) {
-                downloadButton.addEventListener("click", function () {
+                if (!button) {
+                    return;
+                }
+
+                button.addEventListener("click", function () {
                     const link = document.createElement("a");
-                    link.href = demandChart.toBase64Image("image/png", 1);
-                    link.download = "{{ result.installation.name|slugify }}-demanda.png";
+                    link.href = chart.toBase64Image("image/png", 1);
+                    link.download = `{{ result.installation.name|slugify }}-${suffix}.png`;
                     link.click();
                 });
             }
+
+            downloadChart("downloadChartBtn", demandChart, "demanda");
+            downloadChart("downloadBreakdownChartBtn", breakdownChart, "demanda-paga");
+            downloadChart("downloadCostChartBtn", costChart, "custo-mensal");
 
             const downloadTableButton = document.getElementById(
                 "downloadCostTableBtn"

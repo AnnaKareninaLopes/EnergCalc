@@ -2,6 +2,44 @@ import pulp as pl
 from pulp import lpSum
 
 
+def period_cost(
+    contracted_demand,
+    measured_demand,
+    price_with_icms,
+    price_without_icms,
+    penalty_factor,
+    penalty_tolerance,
+):
+    unused_demand = max(0, contracted_demand - measured_demand)
+    excess_demand = max(0, measured_demand - contracted_demand)
+
+    has_penalty = (
+        measured_demand
+        > (1 + penalty_tolerance) * contracted_demand
+    )
+
+    penalty_cost = (
+        penalty_factor * price_with_icms * excess_demand
+        if has_penalty
+        else 0
+    )
+
+    total_cost = (
+        price_with_icms * measured_demand
+        + price_without_icms * unused_demand
+        + penalty_cost
+    )
+
+    return {
+        "used_demand": min(measured_demand, contracted_demand),
+        "unused_demand": unused_demand,
+        "tolerated_excess": 0 if has_penalty else excess_demand,
+        "penalized_excess": excess_demand if has_penalty else 0,
+        "penalty_cost": penalty_cost,
+        "total_cost": total_cost,
+    }
+
+
 def calculate_optimal_demand(
     quantities_with_icms,
     contracted_demands,
@@ -123,36 +161,17 @@ def calculate_optimal_demand(
     actual_penalty_cost = 0
 
     for t in range(number_of_periods):
-        actual_contracted_demand = contracted_demands[t]
-        measured_demand = quantities_with_icms[t]
-
-        actual_total_cost += (
-            prices_without_icms[t]
-            * max(
-                0,
-                actual_contracted_demand - measured_demand,
-            )
-            + prices_with_icms[t] * measured_demand
+        cost = period_cost(
+            contracted_demands[t],
+            quantities_with_icms[t],
+            prices_with_icms[t],
+            prices_without_icms[t],
+            penalty_factor,
+            penalty_tolerance,
         )
 
-        if (
-            measured_demand
-            > (1 + penalty_tolerance)
-            * actual_contracted_demand
-        ):
-            penalty_quantity = (
-                measured_demand
-                - actual_contracted_demand
-            )
-
-            penalty_cost = (
-                penalty_factor
-                * prices_with_icms[t]
-                * penalty_quantity
-            )
-
-            actual_total_cost += penalty_cost
-            actual_penalty_cost += penalty_cost
+        actual_total_cost += cost["total_cost"]
+        actual_penalty_cost += cost["penalty_cost"]
 
     absolute_economy = (
         actual_total_cost - optimal_total_cost
