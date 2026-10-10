@@ -329,10 +329,22 @@ def result_detail(request, pk):
     actual_costs = []
     optimal_costs = []
 
+    # Dados de cada mês para o simulador, que refaz a conta de
+    # period_cost no navegador com a demanda escolhida no slider.
+    simulation_periods = []
+
     for item in result_periods:
         measured = item.measured_demand_used or 0
         price_with_icms = float(item.price_with_icms or 0)
         price_without_icms = float(item.price_without_icms or 0)
+
+        simulation_periods.append(
+            {
+                "measured_demand": measured,
+                "price_with_icms": price_with_icms,
+                "price_without_icms": price_without_icms,
+            }
+        )
 
         actual_costs.append(
             period_cost(
@@ -382,6 +394,12 @@ def result_detail(request, pk):
             "demand_difference": demand_difference,
             "demand_difference_abs": demand_difference_abs,
             "demand_difference_percent": demand_difference_percent,
+            "simulation_periods": simulation_periods,
+            "simulation_params": {
+                "optimal_demand": result.optimal_demand,
+                "penalty_factor": penalty_factor,
+                "penalty_tolerance": penalty_tolerance,
+            },
         },
     )
 

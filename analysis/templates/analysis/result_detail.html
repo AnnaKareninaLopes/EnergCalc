@@ -300,6 +300,115 @@
         </div>
     </div>
 
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-header bg-white border-0 p-4 pb-0">
+
+            <h2 class="fs-5 mb-1">
+                Simular outra demanda contratada
+            </h2>
+
+            <p class="text-muted small mb-0">
+                Veja quanto custaria contratar outro valor. A conta usa a mesma
+                regra do modelo, com a demanda fixa no valor escolhido.
+            </p>
+
+        </div>
+
+        <div class="card-body p-4">
+
+            <div class="row g-4 align-items-center">
+
+                <div class="col-12 col-lg-6">
+
+                    <label for="simulationRange" class="form-label small text-muted mb-1">
+                        Demanda contratada (kW)
+                    </label>
+
+                    <div class="d-flex align-items-center gap-3">
+                        <input
+                            type="range"
+                            class="form-range flex-grow-1"
+                            id="simulationRange"
+                            step="1"
+                        >
+
+                        <input
+                            type="number"
+                            class="form-control"
+                            id="simulationInput"
+                            step="1"
+                            min="0"
+                            style="width: 100px;"
+                        >
+                    </div>
+
+                    <div class="d-flex justify-content-between small text-muted mt-1">
+                        <span id="simulationMin"></span>
+                        <span>
+                            Ótima: {{ result.optimal_demand }} kW
+                        </span>
+                        <span id="simulationMax"></span>
+                    </div>
+
+                    <button
+                        type="button"
+                        id="simulationResetBtn"
+                        class="btn btn-sm btn-outline-success rounded-pill px-3 mt-3 d-print-none"
+                    >
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>
+                        Voltar à demanda ótima
+                    </button>
+
+                </div>
+
+                <div class="col-12 col-lg-6">
+
+                    <div class="row g-3">
+
+                        <div class="col-6">
+                            <div class="text-muted small">
+                                Custo total simulado
+                            </div>
+
+                            <div class="fs-4 fw-semibold" id="simulationTotal">
+                                —
+                            </div>
+
+                            <div class="small" id="simulationVsOptimal"></div>
+                        </div>
+
+                        <div class="col-6">
+                            <div class="text-muted small">
+                                Multas
+                            </div>
+
+                            <div class="fs-4 fw-semibold" id="simulationPenalty">
+                                —
+                            </div>
+
+                            <div class="small text-muted" id="simulationPenaltyMonths"></div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="text-muted small">
+                                Economia em relação à contratação atual
+                            </div>
+
+                            <div class="fs-4 fw-semibold" id="simulationEconomy">
+                                —
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
         <div class="card border-0 shadow-sm mb-4">
 
             <div class="card-header bg-white border-0 p-4 pb-0 d-flex justify-content-between align-items-start">
@@ -598,6 +707,8 @@
     {{ penalty_limits|json_script:"penalty-limits" }}
     {{ actual_costs|json_script:"actual-costs" }}
     {{ optimal_costs|json_script:"optimal-costs" }}
+    {{ simulation_periods|json_script:"simulation-periods" }}
+    {{ simulation_params|json_script:"simulation-params" }}
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
@@ -671,16 +782,14 @@
                             type: "bar",
                             label: "Demanda medida",
                             data: measuredDemands,
-                            backgroundColor: "rgba(54, 162, 235, 0.55)",
-                            borderColor: "rgb(54, 162, 235)",
-                            borderWidth: 1,
+                            backgroundColor: "rgba(54, 162, 235, 0.75)",
                         },
                         {
                             type: "line",
                             label: "Demanda contratada atual",
                             data: actualContractedDemands,
-                            borderColor: "rgb(25, 135, 84)",
-                            backgroundColor: "rgb(25, 135, 84)",
+                            borderColor: "rgb(33, 37, 41)",
+                            backgroundColor: "rgb(33, 37, 41)",
                             borderWidth: 2,
                             pointRadius: 4,
                             tension: 0.2,
@@ -689,17 +798,17 @@
                             type: "line",
                             label: "Demanda ótima",
                             data: optimalDemands,
-                            borderColor: "rgb(220, 53, 69)",
-                            backgroundColor: "rgb(220, 53, 69)",
+                            borderColor: "rgb(25, 135, 84)",
+                            backgroundColor: "rgb(25, 135, 84)",
                             borderWidth: 2,
-                            pointRadius: 0,
+                            pointRadius: 4,
                         },
                         {
                             type: "line",
                             label: "Limite para multa",
                             data: penaltyLimits,
-                            borderColor: "rgb(33, 37, 41)",
-                            backgroundColor: "rgb(33, 37, 41)",
+                            borderColor: "rgb(220, 53, 69)",
+                            backgroundColor: "rgb(220, 53, 69)",
                             borderWidth: 2,
                             borderDash: [8, 5],
                             pointRadius: 0,
@@ -832,33 +941,43 @@
                 }
             );
 
+            // Custos do cenário otimizado/simulado. Começa igual ao
+            // ótimo e muda quando o usuário mexe no simulador.
+            let scenarioCosts = optimalCosts;
+
+            function updateBreakdownChart() {
+                const selected = document.querySelector(
+                    'input[name="breakdownScenario"]:checked'
+                );
+
+                const costs = selected && selected.value === "optimal"
+                    ? scenarioCosts
+                    : actualCosts;
+
+                const fields = [
+                    "used_demand",
+                    "unused_demand",
+                    "tolerated_excess",
+                    "penalized_excess",
+                ];
+
+                breakdownChart.data.datasets.forEach(
+                    function (dataset, index) {
+                        dataset.data = breakdownData(
+                            costs,
+                            fields[index]
+                        );
+                    }
+                );
+
+                breakdownChart.update();
+            }
+
             // Troca entre contratação atual e otimizada.
             document
                 .querySelectorAll('input[name="breakdownScenario"]')
                 .forEach(function (radio) {
-                    radio.addEventListener("change", function () {
-                        const costs = this.value === "optimal"
-                            ? optimalCosts
-                            : actualCosts;
-
-                        const fields = [
-                            "used_demand",
-                            "unused_demand",
-                            "tolerated_excess",
-                            "penalized_excess",
-                        ];
-
-                        breakdownChart.data.datasets.forEach(
-                            function (dataset, index) {
-                                dataset.data = breakdownData(
-                                    costs,
-                                    fields[index]
-                                );
-                            }
-                        );
-
-                        breakdownChart.update();
-                    });
+                    radio.addEventListener("change", updateBreakdownChart);
                 });
 
             // Custo da demanda por mês: atual x otimizada.
@@ -874,12 +993,12 @@
                             {
                                 label: "Contratação atual",
                                 data: breakdownData(actualCosts, "total_cost"),
-                                backgroundColor: "rgba(108, 117, 125, 0.6)",
+                                backgroundColor: "rgba(54, 162, 235, 0.75)",
                             },
                             {
                                 label: "Contratação otimizada",
                                 data: breakdownData(optimalCosts, "total_cost"),
-                                backgroundColor: "rgba(25, 135, 84, 0.75)",
+                                backgroundColor: "rgb(25, 135, 84)",
                             },
                         ],
                     },
@@ -922,7 +1041,7 @@
                                         const index = items[0].dataIndex;
                                         const difference =
                                             actualCosts[index].total_cost
-                                            - optimalCosts[index].total_cost;
+                                            - scenarioCosts[index].total_cost;
 
                                         return `Diferença: ${formatCurrency(difference)}`;
                                     },
@@ -934,6 +1053,198 @@
                     plugins: [whiteBackgroundPlugin],
                 }
             );
+
+            // ---------------- Simulador ----------------
+            const simulationPeriods = JSON.parse(
+                document.getElementById("simulation-periods").textContent
+            );
+
+            const simulationParams = JSON.parse(
+                document.getElementById("simulation-params").textContent
+            );
+
+            // Mesma conta de period_cost (analysis/services/optimization.py):
+            // a função objetivo do modelo com a demanda C fixa.
+            function periodCost(contractedDemand, period) {
+                const measured = period.measured_demand;
+                const unused = Math.max(0, contractedDemand - measured);
+                const excess = Math.max(0, measured - contractedDemand);
+
+                const hasPenalty =
+                    measured
+                    > (1 + simulationParams.penalty_tolerance) * contractedDemand;
+
+                const penaltyCost = hasPenalty
+                    ? simulationParams.penalty_factor
+                      * period.price_with_icms
+                      * excess
+                    : 0;
+
+                return {
+                    used_demand: Math.min(measured, contractedDemand),
+                    unused_demand: unused,
+                    tolerated_excess: hasPenalty ? 0 : excess,
+                    penalized_excess: hasPenalty ? excess : 0,
+                    penalty_cost: penaltyCost,
+                    total_cost:
+                        period.price_with_icms * measured
+                        + period.price_without_icms * unused
+                        + penaltyCost,
+                };
+            }
+
+            function sumField(costs, field) {
+                return costs.reduce((total, cost) => total + cost[field], 0);
+            }
+
+            const optimalDemand = simulationParams.optimal_demand;
+            const actualTotal = sumField(actualCosts, "total_cost");
+            const optimalTotal = sumField(optimalCosts, "total_cost");
+
+            const simulationRange = document.getElementById("simulationRange");
+            const simulationInput = document.getElementById("simulationInput");
+            const optimalLabel = document.querySelector(
+                'label[for="breakdownOptimal"]'
+            );
+
+            // Faixa do slider: de metade da menor demanda medida até
+            // 1,5 vez a maior, sempre incluindo a ótima e a atual.
+            const measuredValues = simulationPeriods.map(
+                period => period.measured_demand
+            );
+            const contractedValues = actualContractedDemands.filter(
+                value => value !== null
+            );
+
+            const rangeMin = Math.max(
+                0,
+                Math.floor(
+                    0.5 * Math.min(...measuredValues, optimalDemand)
+                )
+            );
+
+            const rangeMax = Math.ceil(
+                1.5 * Math.max(
+                    ...measuredValues,
+                    ...contractedValues,
+                    optimalDemand
+                )
+            );
+
+            simulationRange.min = rangeMin;
+            simulationRange.max = rangeMax;
+            document.getElementById("simulationMin").textContent =
+                `${rangeMin} kW`;
+            document.getElementById("simulationMax").textContent =
+                `${rangeMax} kW`;
+
+            function updateSimulation(contractedDemand) {
+                simulationRange.value = contractedDemand;
+                simulationInput.value = contractedDemand;
+
+                scenarioCosts = simulationPeriods.map(
+                    period => periodCost(contractedDemand, period)
+                );
+
+                const total = sumField(scenarioCosts, "total_cost");
+                const penalty = sumField(scenarioCosts, "penalty_cost");
+                const penaltyMonths = scenarioCosts.filter(
+                    cost => cost.penalty_cost > 0
+                ).length;
+
+                const vsOptimal = total - optimalTotal;
+                const economy = actualTotal - total;
+                const economyPercent = actualTotal > 0
+                    ? 100 * economy / actualTotal
+                    : 0;
+
+                document.getElementById("simulationTotal").textContent =
+                    formatCurrency(total);
+
+                const vsOptimalElement = document.getElementById(
+                    "simulationVsOptimal"
+                );
+
+                if (contractedDemand === optimalDemand) {
+                    vsOptimalElement.className = "small text-success";
+                    vsOptimalElement.textContent = "Demanda ótima";
+                } else {
+                    vsOptimalElement.className = "small text-danger";
+                    vsOptimalElement.textContent =
+                        `${vsOptimal >= 0 ? "+" : "−"}`
+                        + `${formatCurrency(Math.abs(vsOptimal))} em relação ao ótimo`;
+                }
+
+                document.getElementById("simulationPenalty").textContent =
+                    formatCurrency(penalty);
+
+                document.getElementById("simulationPenaltyMonths").textContent =
+                    penaltyMonths > 0
+                        ? `${penaltyMonths} ${penaltyMonths > 1 ? "meses" : "mês"} com multa`
+                        : "Nenhum mês com multa";
+
+                const economyElement = document.getElementById(
+                    "simulationEconomy"
+                );
+
+                economyElement.textContent =
+                    `${formatCurrency(economy)} `
+                    + `(${economyPercent.toLocaleString("pt-BR", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                    })}%)`;
+
+                economyElement.className = economy >= 0
+                    ? "fs-4 fw-semibold text-success"
+                    : "fs-4 fw-semibold text-danger";
+
+                // Gráficos acompanham a demanda escolhida.
+                const scenarioName = contractedDemand === optimalDemand
+                    ? "Contratação otimizada"
+                    : "Contratação simulada";
+
+                const scenarioLabel = `${scenarioName} (${contractedDemand} kW)`;
+
+                costChart.data.datasets[1].label = scenarioLabel;
+                costChart.data.datasets[1].data = breakdownData(
+                    scenarioCosts,
+                    "total_cost"
+                );
+                costChart.update();
+
+                if (optimalLabel) {
+                    optimalLabel.textContent = scenarioLabel;
+                }
+
+                updateBreakdownChart();
+            }
+
+            simulationRange.addEventListener("input", function () {
+                updateSimulation(Number(this.value));
+            });
+
+            simulationInput.addEventListener("change", function () {
+                const value = Math.max(0, Math.round(Number(this.value)));
+
+                // Valor digitado fora da faixa: estende o slider.
+                if (value > Number(simulationRange.max)) {
+                    simulationRange.max = value;
+                }
+
+                if (value < Number(simulationRange.min)) {
+                    simulationRange.min = value;
+                }
+
+                updateSimulation(value);
+            });
+
+            document
+                .getElementById("simulationResetBtn")
+                .addEventListener("click", function () {
+                    updateSimulation(optimalDemand);
+                });
+
+            updateSimulation(optimalDemand);
 
             const charts = [demandChart, breakdownChart, costChart];
 
