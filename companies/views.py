@@ -84,31 +84,6 @@ def create_company(request):
 
 
 @login_required
-@require_POST
-def company_toggle_status(request, company_id):
-    company = get_object_or_404(
-        Company,
-        id=company_id,
-        owner=request.user,
-    )
-
-    company.is_active = not company.is_active
-    company.save(update_fields=["is_active"])
-
-    if company.is_active:
-        messages.success(
-            request,
-            f'A empresa "{company.name}" foi ativada.',
-        )
-    else:
-        messages.success(
-            request,
-            f'A empresa "{company.name}" foi inativada.',
-        )
-
-    return redirect("companies:company_list")
-
-@login_required
 def company_detail(request, company_id):
     company = get_object_or_404(
         Company,
@@ -207,7 +182,7 @@ def company_toggle_status(request, company_id):
             f'A empresa "{company.name}" foi ativada com sucesso.',
         )
     else:
-        messages.warning(
+        messages.success(
             request,
             f'A empresa "{company.name}" foi inativada com sucesso.',
         )
@@ -371,7 +346,7 @@ def installation_toggle_status(request, installation_id):
             f'A instalação "{installation.name}" foi ativada com sucesso.',
         )
     else:
-        messages.warning(
+        messages.success(
             request,
             f'A instalação "{installation.name}" foi inativada com sucesso.',
         )

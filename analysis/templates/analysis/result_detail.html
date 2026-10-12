@@ -351,6 +351,11 @@
                         <span id="simulationMax"></span>
                     </div>
 
+                    <div id="simulationLimitNote" class="small text-danger mt-1 d-none">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Valor ajustado ao limite da simulação.
+                    </div>
+
                     <button
                         type="button"
                         id="simulationResetBtn"
@@ -1133,14 +1138,21 @@
 
             simulationRange.min = rangeMin;
             simulationRange.max = rangeMax;
+            simulationInput.min = rangeMin;
+            simulationInput.max = rangeMax;
+
+            const simulationLimitNote = document.getElementById("simulationLimitNote");
+            let lastSimulatedDemand = optimalDemand;
             document.getElementById("simulationMin").textContent =
                 `${rangeMin} kW`;
             document.getElementById("simulationMax").textContent =
                 `${rangeMax} kW`;
 
-            function updateSimulation(contractedDemand) {
+            function updateSimulation(contractedDemand, adjusted = false) {
+                lastSimulatedDemand = contractedDemand;
                 simulationRange.value = contractedDemand;
                 simulationInput.value = contractedDemand;
+                simulationLimitNote.classList.toggle("d-none", !adjusted);
 
                 scenarioCosts = simulationPeriods.map(
                     period => periodCost(contractedDemand, period)
@@ -1224,18 +1236,17 @@
             });
 
             simulationInput.addEventListener("change", function () {
-                const value = Math.max(0, Math.round(Number(this.value)));
-
-                // Valor digitado fora da faixa: estende o slider.
-                if (value > Number(simulationRange.max)) {
-                    simulationRange.max = value;
+                // Campo vazio ou inválido: volta ao último valor simulado.
+                if (this.value.trim() === "" || Number.isNaN(Number(this.value))) {
+                    updateSimulation(lastSimulatedDemand);
+                    return;
                 }
 
-                if (value < Number(simulationRange.min)) {
-                    simulationRange.min = value;
-                }
+                // Valor fora da faixa: ajusta ao limite mais próximo.
+                const value = Math.round(Number(this.value));
+                const limited = Math.min(rangeMax, Math.max(rangeMin, value));
 
-                updateSimulation(value);
+                updateSimulation(limited, limited !== value);
             });
 
             document
