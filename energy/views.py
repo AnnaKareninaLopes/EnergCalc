@@ -504,6 +504,9 @@ def energy_bill_update(request, pk):
 
     input_file = energy_bill.input_file
 
+    # guardado antes da validação, que copia os valores digitados para a conta
+    period = f"{energy_bill.month:02d}/{energy_bill.year}"
+
     if request.method == "POST":
         form = EnergyBillForm(
             request.POST,
@@ -557,6 +560,7 @@ def energy_bill_update(request, pk):
         {
             "form": form,
             "energy_bill": energy_bill,
+            "period": period,
             "cancel_url": cancel_url,
         },
     )

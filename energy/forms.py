@@ -216,6 +216,30 @@ class EnergyBillForm(forms.ModelForm):
             if valor is not None:
                 self.initial[campo] = format(valor, "f")
 
+    def clean(self):
+        cleaned_data = super().clean()
+
+        month = cleaned_data.get("month")
+        year = cleaned_data.get("year")
+        installation_id = self.instance.installation_id
+
+        # Na edição, a instalação vem da própria conta (não é campo do form),
+        # então a restrição única do banco precisa ser conferida aqui.
+        if not installation_id or not month or not year:
+            return cleaned_data
+
+        if EnergyBill.objects.filter(
+                installation_id=installation_id,
+                month=month,
+                year=year,
+        ).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError(
+                f"Já existe uma conta cadastrada para esta instalação "
+                f"no período {month:02d}/{year}."
+            )
+
+        return cleaned_data
+
 
 class EnergyBillReviewForm(EnergyBillForm):
     class Meta(EnergyBillForm.Meta):
