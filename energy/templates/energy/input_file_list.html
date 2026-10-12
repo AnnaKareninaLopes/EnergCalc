@@ -212,19 +212,27 @@
 
                                         <div class="d-inline-flex align-items-center gap-2">
 
-                                            <a
-                                                href="{% url 'energy:input_file_process' pk=input_file.id %}"
-                                                class="btn btn-sm btn-outline-primary rounded-pill px-3"
-                                                title="Processar PDF"
+                                            <form
+                                                method="post"
+                                                action="{% url 'energy:input_file_process' pk=input_file.id %}"
+                                                class="d-inline"
                                             >
-                                                <i class="bi bi-gear me-1"></i>
+                                                {% csrf_token %}
 
-                                                {% if input_file.status == "processed" %}
-                                                    Reprocessar
-                                                {% else %}
-                                                    Processar
-                                                {% endif %}
-                                            </a>
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                                                    title="Processar PDF"
+                                                >
+                                                    <i class="bi bi-gear me-1"></i>
+
+                                                    {% if input_file.status == "processed" %}
+                                                        Reprocessar
+                                                    {% else %}
+                                                        Processar
+                                                    {% endif %}
+                                                </button>
+                                            </form>
 
                                             {% if input_file.status == "processed" %}
 

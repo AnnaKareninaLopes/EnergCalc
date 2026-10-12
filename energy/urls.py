@@ -46,6 +46,11 @@ urlpatterns = [
         name="input_file_bills",
     ),
     path(
+        "arquivos/instalacao/<int:installation_id>/dados-extraidos/",
+        views.input_file_bills_batch,
+        name="input_file_bills_batch",
+    ),
+    path(
         "contas/<int:pk>/dados/",
         views.energy_bill_detail,
         name="energy_bill_detail",

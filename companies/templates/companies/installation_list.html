@@ -37,31 +37,6 @@
 
         </div>
 
-        {% if messages %}
-            <div
-                id="messages-container"
-                class="position-fixed top-0 end-0 p-3"
-                style="z-index: 1080;"
-            >
-                {% for message in messages %}
-                    <div
-                        class="alert alert-{{ message.tags|default:'success' }}
-                               alert-dismissible fade show shadow-sm mb-2"
-                        role="alert"
-                    >
-                        {{ message }}
-
-                        <button
-                            type="button"
-                            class="btn-close"
-                            data-bs-dismiss="alert"
-                            aria-label="Fechar"
-                        ></button>
-                    </div>
-                {% endfor %}
-            </div>
-        {% endif %}
-
         {% if installations %}
 
             <div class="card border-0 shadow-sm">
@@ -257,21 +232,5 @@
 
     </div>
 
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            const alerts = document.querySelectorAll(
-                "#messages-container .alert"
-            );
-
-            alerts.forEach(function (alertElement) {
-                setTimeout(function () {
-                    const bootstrapAlert =
-                        bootstrap.Alert.getOrCreateInstance(alertElement);
-
-                    bootstrapAlert.close();
-                }, 3000);
-            });
-        });
-    </script>
 
 {% endblock %}

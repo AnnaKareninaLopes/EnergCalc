@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from companies.models import Company, Installation
 from core.utils import get_safe_next_url
@@ -401,6 +402,7 @@ def _process_input_file(input_file):
 
 
 @login_required
+@require_POST
 def input_file_process(request, pk):
     input_file = get_object_or_404(
         InputFile,
@@ -416,12 +418,10 @@ def input_file_process(request, pk):
     if success:
         messages.success(request, message)
 
-        review_url = reverse(
-            "energy:energy_bill_review_batch",
-            kwargs={"installation_id": input_file.installation_id},
+        return redirect(
+            "energy:input_file_bills",
+            pk=input_file.id,
         )
-
-        return redirect(f"{review_url}?input_file_ids={input_file.id}")
 
     messages.error(request, message)
 
@@ -488,13 +488,13 @@ def input_file_process_batch(request, installation_id):
                 )
 
             if processed_ids:
-                review_url = reverse(
-                    "energy:energy_bill_review_batch",
+                bills_url = reverse(
+                    "energy:input_file_bills_batch",
                     kwargs={"installation_id": installation.id},
                 )
 
                 return redirect(
-                    f"{review_url}?input_file_ids={','.join(processed_ids)}"
+                    f"{bills_url}?input_file_ids={','.join(processed_ids)}"
                 )
 
     return redirect(
@@ -612,21 +612,61 @@ def input_file_bills(request, pk):
         installation__company__owner=request.user,
     )
 
-    energy_bills = (
-        EnergyBill.objects
-        .filter(input_file=input_file)
-        .order_by("year", "month")
-    )
-
     return render(
         request,
         "energy/input_file_bills.html",
         {
             "input_file": input_file,
             "installation": input_file.installation,
-            "energy_bills": energy_bills,
+            "groups": _bills_by_input_file([input_file]),
         },
     )
+
+
+@login_required
+def input_file_bills_batch(request, installation_id):
+    installation = get_object_or_404(
+        Installation,
+        id=installation_id,
+        company__owner=request.user,
+    )
+
+    input_file_ids = [
+        value
+        for value in request.GET.get("input_file_ids", "").split(",")
+        if value.isdigit()
+    ]
+
+    input_files = list(
+        InputFile.objects
+        .filter(pk__in=input_file_ids, installation=installation)
+        .order_by("original_name")
+    )
+
+    return render(
+        request,
+        "energy/input_file_bills.html",
+        {
+            # com um arquivo só, a página fica igual à de um PDF
+            "input_file": input_files[0] if len(input_files) == 1 else None,
+            "installation": installation,
+            "groups": _bills_by_input_file(input_files),
+        },
+    )
+
+
+def _bills_by_input_file(input_files):
+    return [
+        {
+            "input_file": input_file,
+            "bills": (
+                EnergyBill.objects
+                .filter(input_file=input_file)
+                .order_by("year", "month")
+            ),
+        }
+        for input_file in input_files
+    ]
 
 
 @login_required
@@ -645,7 +685,7 @@ def energy_bill_detail(request, pk):
         {
             "input_file": None,
             "installation": energy_bill.installation,
-            "energy_bills": [energy_bill],
+            "groups": [{"input_file": None, "bills": [energy_bill]}],
         },
     )
 
@@ -662,6 +702,20 @@ def energy_bill_update(request, pk):
 
     # guardado antes da validação, que copia os valores digitados para a conta
     period = f"{energy_bill.month:02d}/{energy_bill.year}"
+
+    if input_file:
+        default_url = reverse(
+            "energy:input_file_bills",
+            kwargs={"pk": input_file.id},
+        )
+    else:
+        default_url = reverse(
+            "energy:input_file_list",
+            kwargs={"installation_id": energy_bill.installation_id},
+        )
+
+    # volta para a página que chamou (ex.: dados extraídos de vários PDFs)
+    back_url = get_safe_next_url(request, default_url)
 
     if request.method == "POST":
         form = EnergyBillForm(
@@ -683,31 +737,11 @@ def energy_bill_update(request, pk):
                 "Dados da conta atualizados com sucesso.",
             )
 
-            if input_file:
-                return redirect(
-                    "energy:input_file_bills",
-                    pk=input_file.id,
-                )
-
-            return redirect(
-                "energy:input_file_list",
-                installation_id=energy_bill.installation_id,
-            )
+            return redirect(back_url)
 
     else:
         form = EnergyBillForm(
             instance=energy_bill,
-        )
-
-    if input_file:
-        cancel_url = reverse(
-            "energy:input_file_bills",
-            kwargs={"pk": input_file.id},
-        )
-    else:
-        cancel_url = reverse(
-            "energy:input_file_list",
-            kwargs={"installation_id": energy_bill.installation_id},
         )
 
     return render(
@@ -717,7 +751,7 @@ def energy_bill_update(request, pk):
             "form": form,
             "energy_bill": energy_bill,
             "period": period,
-            "cancel_url": cancel_url,
+            "cancel_url": back_url,
         },
     )
 

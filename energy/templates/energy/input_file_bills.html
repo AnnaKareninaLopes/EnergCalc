@@ -15,7 +15,11 @@
                 <p class="text-muted mb-0">
                     {{ input_file.original_name }}
                 </p>
-            {% else %}
+            {% elif groups|length > 1 %}
+                <p class="text-muted mb-0">
+                    {{ groups|length }} arquivos
+                </p>
+            {% elif groups %}
                 <p class="text-muted mb-0">
                     Conta inserida manualmente
                 </p>
@@ -52,9 +56,30 @@
     </div>
 
 
-    {% if energy_bills %}
+    {% for group in groups %}
 
-        {% for bill in energy_bills %}
+        {% if groups|length > 1 %}
+            <div class="d-flex justify-content-between align-items-center mb-3 {% if not forloop.first %}mt-5{% endif %}">
+
+                <h2 class="fs-5 mb-0">
+                    <i class="bi bi-file-earmark-pdf me-1"></i>
+                    {{ group.input_file.original_name }}
+                </h2>
+
+                <a
+                    href="{{ group.input_file.original_file.url }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                >
+                    <i class="bi bi-file-earmark-pdf me-1"></i>
+                    Ver PDF
+                </a>
+
+            </div>
+        {% endif %}
+
+        {% for bill in group.bills %}
 
             <div class="card border-0 shadow-sm mb-4">
 
@@ -82,7 +107,7 @@
                             {% endif %}
 
                             <a
-                                href="{% url 'energy:energy_bill_update' pk=bill.id %}"
+                                href="{% url 'energy:energy_bill_update' pk=bill.id %}?next={{ request.get_full_path|urlencode }}"
                                 class="btn btn-sm btn-outline-primary rounded-pill px-3"
                             >
                                 <i class="bi bi-pencil me-1"></i>
@@ -200,9 +225,29 @@
 
             </div>
 
+        {% empty %}
+
+            <div class="card border-0 shadow-sm mb-4">
+
+                <div class="card-body text-center py-5">
+
+                    <i class="bi bi-exclamation-circle fs-1 text-muted"></i>
+
+                    <h2 class="fs-5 mt-3">
+                        Nenhum dado encontrado
+                    </h2>
+
+                    <p class="text-muted mb-0">
+                        Este arquivo ainda não possui contas processadas.
+                    </p>
+
+                </div>
+
+            </div>
+
         {% endfor %}
 
-    {% else %}
+    {% empty %}
 
         <div class="card border-0 shadow-sm">
 
@@ -215,14 +260,14 @@
                 </h2>
 
                 <p class="text-muted mb-0">
-                    Este arquivo ainda não possui contas processadas.
+                    Nenhum arquivo selecionado.
                 </p>
 
             </div>
 
         </div>
 
-    {% endif %}
+    {% endfor %}
 
 </div>
 
