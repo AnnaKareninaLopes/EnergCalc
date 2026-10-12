@@ -114,7 +114,7 @@
                                         {% if result.absolute_economy >= 0 %}
 
                                             <div class="text-success fw-semibold">
-                                                R$ {{ result.absolute_economy|floatformat:2 }}
+                                                R$ {{ result.absolute_economy|floatformat:"2g" }}
                                             </div>
 
                                             <div class="small text-success">
@@ -124,7 +124,7 @@
                                         {% else %}
 
                                             <div class="text-danger fw-semibold">
-                                                R$ {{ result.absolute_economy|floatformat:2 }}
+                                                R$ {{ result.absolute_economy|floatformat:"2g" }}
                                             </div>
 
                                             <div class="small text-danger">

@@ -133,7 +133,7 @@
                     </div>
 
                     <div class="fs-2 fw-semibold text-success">
-                        R$ {{ result.absolute_economy|floatformat:2 }}
+                        R$ {{ result.absolute_economy|floatformat:"2g" }}
                     </div>
 
                     <div class="text-success small mt-2">
@@ -276,7 +276,8 @@
                 </h2>
 
                 <p class="text-muted small mb-0">
-                    Valor pago com a contratação atual e valor estimado com a contratação otimizada.
+                    Valor pago com a contratação atual e valor estimado com a
+                    <span id="costChartScenario">contratação otimizada</span>.
                 </p>
             </div>
 
@@ -300,7 +301,7 @@
         </div>
     </div>
 
-    <div class="card border-0 shadow-sm mb-4">
+    <div class="card border-0 shadow-sm mb-4" id="simulationCard">
 
         <div class="card-header bg-white border-0 p-4 pb-0">
 
@@ -321,11 +322,18 @@
 
                 <div class="col-12 col-lg-6">
 
-                    <label for="simulationRange" class="form-label small text-muted mb-1">
+                    <div class="d-none d-print-block fs-5 fw-semibold">
+                        Demanda simulada: <span id="simulationPrintValue"></span> kW
+                        <span class="small text-muted fw-normal">
+                            (ótima: {{ result.optimal_demand }} kW)
+                        </span>
+                    </div>
+
+                    <label for="simulationRange" class="form-label small text-muted mb-1 d-print-none">
                         Demanda contratada (kW)
                     </label>
 
-                    <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center gap-3 d-print-none">
                         <input
                             type="range"
                             class="form-range flex-grow-1"
@@ -343,7 +351,7 @@
                         >
                     </div>
 
-                    <div class="d-flex justify-content-between small text-muted mt-1">
+                    <div class="d-flex justify-content-between small text-muted mt-1 d-print-none">
                         <span id="simulationMin"></span>
                         <span>
                             Ótima: {{ result.optimal_demand }} kW
@@ -351,7 +359,7 @@
                         <span id="simulationMax"></span>
                     </div>
 
-                    <div id="simulationLimitNote" class="small text-danger mt-1 d-none">
+                    <div id="simulationLimitNote" class="small text-danger mt-1 d-none d-print-none">
                         <i class="bi bi-info-circle me-1"></i>
                         Valor ajustado ao limite da simulação.
                     </div>
@@ -470,11 +478,11 @@
                             </td>
 
                             <td>
-                                R$ {{ result.actual_total_cost|floatformat:2 }}
+                                R$ {{ result.actual_total_cost|floatformat:"2g" }}
                             </td>
 
                             <td>
-                                R$ {{ result.actual_penalty_cost|floatformat:2 }}
+                                R$ {{ result.actual_penalty_cost|floatformat:"2g" }}
                             </td>
 
                             <td>—</td>
@@ -494,15 +502,15 @@
                             </td>
 
                             <td class="text-success fw-semibold">
-                                R$ {{ result.optimal_total_cost|floatformat:2 }}
+                                R$ {{ result.optimal_total_cost|floatformat:"2g" }}
                             </td>
 
                             <td>
-                                R$ {{ result.optimal_penalty_cost|floatformat:2 }}
+                                R$ {{ result.optimal_penalty_cost|floatformat:"2g" }}
                             </td>
 
                             <td class="text-success fw-semibold">
-                                R$ {{ result.absolute_economy|floatformat:2 }}
+                                R$ {{ result.absolute_economy|floatformat:"2g" }}
                             </td>
 
                             <td class="text-success fw-semibold">
@@ -1216,6 +1224,20 @@
                     : "Contratação simulada";
 
                 const scenarioLabel = `${scenarioName} (${contractedDemand} kW)`;
+
+                // Texto do cenário no gráfico de custo e na impressão.
+                document.getElementById("costChartScenario").textContent =
+                    contractedDemand === optimalDemand
+                        ? "contratação otimizada"
+                        : `contratação simulada (${contractedDemand} kW)`;
+
+                document.getElementById("simulationPrintValue").textContent =
+                    contractedDemand;
+
+                // Na demanda ótima o card repetiria os cards do topo.
+                document
+                    .getElementById("simulationCard")
+                    .classList.toggle("d-print-none", contractedDemand === optimalDemand);
 
                 costChart.data.datasets[1].label = scenarioLabel;
                 costChart.data.datasets[1].data = breakdownData(

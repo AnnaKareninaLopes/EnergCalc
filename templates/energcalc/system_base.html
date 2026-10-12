@@ -98,13 +98,24 @@
 
         </div>
 
+        <div id="menuFundo" class="d-print-none"></div>
+
         <div id="systemContent" class="flex-grow-1 bg-light overflow-auto" style="min-width: 0;">
 
-            <div class="d-flex justify-content-end align-items-center px-4 py-3 bg-white border-bottom d-print-none">
+            <div class="d-flex align-items-center px-4 py-3 bg-white border-bottom d-print-none">
+                <button
+                    id="btnMenuMobile"
+                    type="button"
+                    class="btn border-0 fs-4 p-1 d-md-none"
+                    aria-label="Abrir menu"
+                >
+                    <i class="bi bi-list"></i>
+                </button>
+
                 {% if user.is_authenticated %}
                     <a
                         href="{% url 'accounts:user_profile' %}"
-                        class="d-flex align-items-center gap-3 text-decoration-none text-dark"
+                        class="d-flex align-items-center gap-3 text-decoration-none text-dark ms-auto"
                     >
                         <div class="text-end d-none d-sm-block">
                             <div class="fw-semibold">
@@ -180,8 +191,33 @@
         document.addEventListener("DOMContentLoaded", function() {
             const botao = document.getElementById("btnMenu");
             const menu = document.getElementById("menuLateral");
+            const fundo = document.getElementById("menuFundo");
+            const celular = window.matchMedia("(max-width: 767.98px)");
+
+            // celular: o menu abre por cima do conteúdo, sempre com os textos
+            function abrirMenuCelular() {
+                menu.classList.remove("recolhido");
+                menu.classList.add("aberto");
+                fundo.classList.add("aberto");
+            }
+
+            function fecharMenuCelular() {
+                menu.classList.remove("aberto");
+                fundo.classList.remove("aberto");
+            }
+
+            document.getElementById("btnMenuMobile").addEventListener("click", abrirMenuCelular);
+            fundo.addEventListener("click", fecharMenuCelular);
+
+            // ao voltar para tela larga, não deixa o fundo escuro aberto
+            celular.addEventListener("change", fecharMenuCelular);
 
             botao.addEventListener("click", function() {
+                if (celular.matches) {
+                    fecharMenuCelular();
+                    return;
+                }
+
                 const vaiRecolher = !menu.classList.contains("recolhido");
 
                 menu.classList.toggle("recolhido");
