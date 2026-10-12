@@ -2,6 +2,12 @@ import re
 
 from django import forms
 
+from core.utils import (
+    INSTALACAO_REGEX,
+    UNIDADE_CONSUMIDORA_REGEX,
+    formatar_unidade_consumidora,
+)
+
 from .models import Company, Installation
 
 
@@ -158,23 +164,25 @@ class InstallationForm(forms.ModelForm):
             "installation_number": forms.TextInput(
                 attrs={
                     "class": "form-control",
-                    "placeholder": "Conta antiga (opcional)",
+                    "placeholder": "Ex.: 0000000000 (conta antiga, opcional)",
                 }
             ),
             "consumer_unit_number": forms.TextInput(
                 attrs={
                     "class": "form-control",
-                    "placeholder": "Conta nova (opcional)",
+                    "placeholder": "Ex.: 0.000.000.000-00 (conta nova, opcional)",
                 }
             ),
         }
 
-    def __init__(self, *args, company=None, **kwargs):
+    def __init__(self, *args, company=None, owner=None, **kwargs):
         super().__init__(*args, **kwargs)
 
         self.company = company or getattr(
             self.instance, "company", None
         )
+
+        self.owner = owner or getattr(self.company, "owner", None)
 
     def clean_name(self):
         name = self.cleaned_data["name"]
@@ -192,6 +200,66 @@ class InstallationForm(forms.ModelForm):
 
         return name
 
+    def clean_installation_number(self):
+        value = self.cleaned_data["installation_number"].strip()
+
+        if not value:
+            return ""
+
+        digitos = re.sub(r"\s", "", value)
+
+        if not re.fullmatch(INSTALACAO_REGEX, digitos):
+            raise forms.ValidationError(
+                "O número da instalação tem 10 dígitos, como está na "
+                "conta (ex.: 0000000000)."
+            )
+
+        self._check_number_in_use("installation_number", digitos)
+
+        return digitos
+
+    def clean_consumer_unit_number(self):
+        value = self.cleaned_data["consumer_unit_number"].strip()
+
+        if not value:
+            return ""
+
+        digitos = re.sub(r"[\s.\-]", "", value)
+
+        # aceita com ou sem pontos, mas precisa do dígito verificador
+        if not (
+            re.fullmatch(UNIDADE_CONSUMIDORA_REGEX, value)
+            or re.fullmatch(r"\d{12}", digitos)
+        ):
+            raise forms.ValidationError(
+                "Digite o número completo, como está na conta, com o "
+                "dígito verificador (ex.: 0.000.000.000-00)."
+            )
+
+        formatado = formatar_unidade_consumidora(digitos)
+
+        self._check_number_in_use("consumer_unit_number", formatado)
+
+        return formatado
+
+    def _check_number_in_use(self, field, value):
+        if not self.owner:
+            return
+
+        other = (
+            Installation.objects
+            .filter(company__owner=self.owner, **{field: value})
+            .exclude(pk=self.instance.pk)
+            .select_related("company")
+            .first()
+        )
+
+        if other:
+            raise forms.ValidationError(
+                f'Este número já está cadastrado na instalação '
+                f'"{other.name}" (empresa {other.company.name}).'
+            )
+
 
 class BaseInstallationFormSet(forms.BaseInlineFormSet):
 
@@ -202,6 +270,33 @@ class BaseInstallationFormSet(forms.BaseInlineFormSet):
             return "Não é possível repetir o nome da instalação."
 
         return super().get_unique_error_message(unique_check)
+
+    def clean(self):
+        super().clean()
+
+        # mesmo número em duas linhas do mesmo formulário
+        for field in ("installation_number", "consumer_unit_number"):
+            vistos = set()
+
+            for form in self.forms:
+                if not hasattr(form, "cleaned_data"):
+                    continue
+
+                if form.cleaned_data.get("DELETE"):
+                    continue
+
+                value = form.cleaned_data.get(field)
+
+                if not value:
+                    continue
+
+                if value in vistos:
+                    form.add_error(
+                        field,
+                        "Não é possível repetir o número em duas instalações.",
+                    )
+
+                vistos.add(value)
 
 
 InstallationFormSet = forms.inlineformset_factory(

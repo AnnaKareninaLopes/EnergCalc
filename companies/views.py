@@ -43,6 +43,7 @@ def create_company(request):
         formset = InstallationFormSet(
             request.POST,
             prefix="installations",
+            form_kwargs={"owner": request.user},
         )
 
         if form.is_valid() and formset.is_valid():

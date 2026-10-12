@@ -17,3 +17,19 @@ def get_safe_next_url(request, default):
         return next_url
 
     return default
+
+
+# Número da unidade consumidora no layout novo das contas CEMIG,
+# com o dígito verificador: 0.000.000.000-00
+UNIDADE_CONSUMIDORA_REGEX = r"\d\.\d{3}\.\d{3}\.\d{3}-\d{2}"
+
+# Número da instalação no layout antigo: 10 dígitos.
+INSTALACAO_REGEX = r"\d{10}"
+
+
+def formatar_unidade_consumidora(digitos):
+    """'701339401860' -> '7.013.394.018-60'"""
+    return (
+        f"{digitos[0]}.{digitos[1:4]}.{digitos[4:7]}."
+        f"{digitos[7:10]}-{digitos[10:]}"
+    )

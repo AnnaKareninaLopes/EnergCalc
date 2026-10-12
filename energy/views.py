@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from companies.models import Company, Installation
-from core.utils import get_safe_next_url
+from core.utils import UNIDADE_CONSUMIDORA_REGEX, get_safe_next_url
 
 from .forms import (
     InputFileForm,
@@ -167,12 +167,23 @@ def input_file_list(request, installation_id):
         ),
     )
 
-    input_files = (
+    input_files = list(
         InputFile.objects
         .filter(installation=installation)
         .prefetch_related("energy_bills")
         .order_by("-created_at")
     )
+
+    # Ao reprocessar, o usuário escolhe se mantém essas correções.
+    for input_file in input_files:
+        input_file.contas_editadas = ", ".join(
+            f"{conta.month:02d}/{conta.year}"
+            for conta in sorted(
+                input_file.energy_bills.all(),
+                key=lambda conta: (conta.year, conta.month),
+            )
+            if _conta_alterada_a_mao(conta)
+        )
 
     manual_bills = (
         EnergyBill.objects
@@ -210,18 +221,44 @@ def _identificar_conta(dados):
     if re.fullmatch(r"\d{10}", numero_instalacao):
         return "instalacao", numero_instalacao
 
-    numero_unidade = dados.get("numero_unidade_consumidora") or ""
+    numero_unidade = (dados.get("numero_unidade_consumidora") or "").replace(" ", "")
 
-    if re.fullmatch(r"[\d.\-]+", numero_unidade) and len(_apenas_digitos(numero_unidade)) >= 8:
+    # Só o formato completo (0.000.000.000-00): um pedaço do número da
+    # instalação, lido pela caixa vizinha, nunca tem esse formato.
+    if re.fullmatch(UNIDADE_CONSUMIDORA_REGEX, numero_unidade):
         return "unidade", numero_unidade
 
     return None, ""
 
 
-def _process_input_file(input_file):
+def _conta_alterada_a_mao(conta):
+    return conta.manually_edited or conta.source == "manual"
+
+
+def _instalacao_com_numero(installation, campo, digitos):
+    """Outra instalação do mesmo usuário que já usa esse número."""
+    outras = (
+        Installation.objects
+        .filter(company__owner=installation.company.owner)
+        .exclude(pk=installation.pk)
+        .select_related("company")
+    )
+
+    for outra in outras:
+        if _apenas_digitos(getattr(outra, campo)) == digitos:
+            return outra
+
+    return None
+
+
+def _process_input_file(input_file, substituir_editadas=False, meses_do_lote=None):
     """
     Extrai e grava as contas de um InputFile.
     Retorna (sucesso, mensagem, avisos).
+
+    Contas editadas ou inseridas à mão não são trocadas pelo PDF, a menos
+    que substituir_editadas seja True. meses_do_lote (dict compartilhado
+    no processamento em lote) serve para avisar mês repetido entre arquivos.
 
     Cada conta é conferida pelo número que ela traz: número da
     instalação (layout antigo) ou da unidade consumidora (layout novo).
@@ -280,57 +317,73 @@ def _process_input_file(input_file):
             "instalacao": "installation_number",
             "unidade": "consumer_unit_number",
         }
-        tipos_ambiguos = set()
-
-        # Campo vazio: se todas as contas daquele layout trazem o mesmo
-        # número, ele é cadastrado automaticamente. Se trazem números
-        # diferentes (PDF misturado), essas contas não são salvas.
-        for tipo in ("instalacao", "unidade"):
-            if cadastrados[tipo]:
-                continue
-
-            lidos = {}
-
-            for periodo, _, _, _, tipo_conta, numero_lido in contas:
-                if tipo_conta == tipo:
-                    lidos.setdefault(_apenas_digitos(numero_lido), (numero_lido, periodo))
-
-            if len(lidos) == 1:
-                digitos, (numero_lido, periodo) = next(iter(lidos.items()))
-
-                setattr(installation, campos[tipo], numero_lido)
-                installation.save(update_fields=[campos[tipo], "updated_at"])
-                cadastrados[tipo] = digitos
-
-                avisos.append(
-                    f"Número da {rotulos[tipo]} {numero_lido} cadastrado "
-                    f"automaticamente em \"{installation.name}\" a partir da "
-                    f"conta {periodo}. Confira na edição da instalação."
-                )
-
-            elif len(lidos) > 1:
-                tipos_ambiguos.add(tipo)
-
-                avisos.append(
-                    f"{nome}: tem contas de mais de uma {rotulos[tipo]} "
-                    f"({', '.join(n for n, _ in lidos.values())}) e "
-                    f"\"{installation.name}\" não tem esse número cadastrado. "
-                    f"Essas contas não foram salvas: cadastre o número na "
-                    f"edição da instalação e processe o arquivo de novo."
-                )
+        tipos_bloqueados = set()
 
         contas_puladas = []
         contas_sem_numero_lido = []
+        contas_mantidas = []
+        contas_repetidas = []
+        confirmadas = []
         contas_salvas = 0
 
         with transaction.atomic():
+
+            # Campo vazio: se todas as contas daquele layout trazem o mesmo
+            # número, ele é cadastrado automaticamente. Se trazem números
+            # diferentes (PDF misturado) ou o número já é de outra
+            # instalação, essas contas não são salvas.
+            for tipo in ("instalacao", "unidade"):
+                if cadastrados[tipo]:
+                    continue
+
+                lidos = {}
+
+                for periodo, _, _, _, tipo_conta, numero_lido in contas:
+                    if tipo_conta == tipo:
+                        lidos.setdefault(_apenas_digitos(numero_lido), (numero_lido, periodo))
+
+                if len(lidos) == 1:
+                    digitos, (numero_lido, periodo) = next(iter(lidos.items()))
+                    outra = _instalacao_com_numero(installation, campos[tipo], digitos)
+
+                    if outra:
+                        tipos_bloqueados.add(tipo)
+
+                        avisos.append(
+                            f"{nome}: o número da {rotulos[tipo]} {numero_lido} "
+                            f"já está cadastrado em \"{outra.name}\" "
+                            f"({outra.company.name}). Essas contas não foram "
+                            f"salvas em \"{installation.name}\"."
+                        )
+                        continue
+
+                    setattr(installation, campos[tipo], numero_lido)
+                    installation.save(update_fields=[campos[tipo], "updated_at"])
+                    cadastrados[tipo] = digitos
+
+                    avisos.append(
+                        f"Número da {rotulos[tipo]} {numero_lido} cadastrado "
+                        f"automaticamente em \"{installation.name}\" a partir da "
+                        f"conta {periodo}. Confira na edição da instalação."
+                    )
+
+                elif len(lidos) > 1:
+                    tipos_bloqueados.add(tipo)
+
+                    avisos.append(
+                        f"{nome}: tem contas de mais de uma {rotulos[tipo]} "
+                        f"({', '.join(n for n, _ in lidos.values())}) e "
+                        f"\"{installation.name}\" não tem esse número cadastrado. "
+                        f"Essas contas não foram salvas: cadastre o número na "
+                        f"edição da instalação e processe o arquivo de novo."
+                    )
 
             for periodo, month, year, dados_energy_bill, tipo, numero_lido in contas:
 
                 if tipo is None:
                     contas_sem_numero_lido.append(periodo)
 
-                elif tipo in tipos_ambiguos:
+                elif tipo in tipos_bloqueados:
                     continue
 
                 elif _apenas_digitos(numero_lido) != cadastrados[tipo]:
@@ -339,19 +392,64 @@ def _process_input_file(input_file):
                     )
                     continue
 
-                EnergyBill.objects.update_or_create(
+                existente = EnergyBill.objects.filter(
+                    installation=installation,
+                    month=month,
+                    year=year,
+                ).first()
+
+                # Correções feitas à mão só são trocadas pelo PDF se o
+                # usuário escolheu "Substituir pelos valores do PDF".
+                if existente and _conta_alterada_a_mao(existente) and not substituir_editadas:
+                    contas_mantidas.append(periodo)
+                    confirmadas.append(existente.pk)
+                    continue
+
+                if meses_do_lote is not None:
+                    anterior = meses_do_lote.get((month, year))
+
+                    if anterior and anterior != nome:
+                        contas_repetidas.append(
+                            f"{periodo} (está em {anterior} e {nome}; ficou a de {nome})"
+                        )
+
+                    meses_do_lote[(month, year)] = nome
+
+                conta, _ = EnergyBill.objects.update_or_create(
                     installation=installation,
                     month=month,
                     year=year,
                     defaults={
                         "input_file": input_file,
+                        "source": "pdf",
+                        "manually_edited": False,
                         **dados_energy_bill,
                     },
                 )
 
+                confirmadas.append(conta.pk)
                 contas_salvas += 1
 
-            if contas_salvas:
+            # Contas que vieram deste arquivo antes e agora não passaram na
+            # conferência (ex.: número da instalação corrigido) são removidas.
+            antigas = input_file.energy_bills.exclude(pk__in=confirmadas)
+            antigas_mantidas = []
+
+            if not substituir_editadas:
+                antigas_mantidas = [
+                    conta for conta in antigas if _conta_alterada_a_mao(conta)
+                ]
+                antigas = antigas.exclude(
+                    pk__in=[conta.pk for conta in antigas_mantidas]
+                )
+
+            removidas = [
+                f"{conta.month:02d}/{conta.year}"
+                for conta in antigas.order_by("year", "month")
+            ]
+            antigas.delete()
+
+            if contas_salvas or contas_mantidas:
                 input_file.status = "processed"
             else:
                 input_file.status = "error"
@@ -367,7 +465,36 @@ def _process_input_file(input_file):
                 f"Confira se são de \"{installation.name}\"."
             )
 
-        if not contas_salvas:
+        if contas_mantidas:
+            avisos.append(
+                f"{nome}: contas mantidas porque foram editadas ou inseridas "
+                f"manualmente: {', '.join(contas_mantidas)}. Para usar os "
+                f"valores do PDF, reprocesse este arquivo e escolha "
+                f"\"Substituir pelos valores do PDF\"."
+            )
+
+        if contas_repetidas:
+            avisos.append(
+                f"Mês repetido em mais de um arquivo: {'; '.join(contas_repetidas)}."
+            )
+
+        if removidas:
+            avisos.append(
+                f"{nome}: contas removidas de \"{installation.name}\" porque "
+                f"não passaram na conferência do número: {', '.join(removidas)}."
+            )
+
+        if antigas_mantidas:
+            periodos = ", ".join(
+                f"{conta.month:02d}/{conta.year}" for conta in antigas_mantidas
+            )
+
+            avisos.append(
+                f"{nome}: contas que não passaram na conferência do número, "
+                f"mas foram mantidas porque foram editadas manualmente: {periodos}."
+            )
+
+        if not (contas_salvas or contas_mantidas):
             if contas_puladas:
                 mensagem = (
                     f"{nome}: nenhuma conta é de \"{installation.name}\". "
@@ -410,7 +537,10 @@ def input_file_process(request, pk):
         installation__company__owner=request.user,
     )
 
-    success, message, avisos = _process_input_file(input_file)
+    success, message, avisos = _process_input_file(
+        input_file,
+        substituir_editadas=request.POST.get("editadas") == "substituir",
+    )
 
     for aviso in avisos:
         messages.warning(request, aviso)
@@ -455,21 +585,20 @@ def input_file_process_batch(request, installation_id):
 
         else:
             processed_ids = []
-            error_count = 0
             avisos = []
+            meses_do_lote = {}
 
-            for input_file in input_files:
-                success, message, avisos_arquivo = _process_input_file(input_file)
+            for input_file in input_files.order_by("created_at"):
+                success, message, avisos_arquivo = _process_input_file(
+                    input_file,
+                    meses_do_lote=meses_do_lote,
+                )
 
-                for aviso in avisos_arquivo:
-                    # o aviso de "sem número cadastrado" se repete por arquivo
-                    if aviso not in avisos:
-                        avisos.append(aviso)
+                avisos.extend(avisos_arquivo)
 
                 if success:
                     processed_ids.append(str(input_file.id))
                 else:
-                    error_count += 1
                     messages.error(request, message)
 
             for aviso in avisos:
@@ -479,12 +608,6 @@ def input_file_process_batch(request, installation_id):
                 messages.success(
                     request,
                     f"{len(processed_ids)} arquivo(s) processado(s) com sucesso.",
-                )
-
-            if error_count:
-                messages.error(
-                    request,
-                    f"{error_count} arquivo(s) não puderam ser processados.",
                 )
 
             if processed_ids:
@@ -656,14 +779,20 @@ def input_file_bills_batch(request, installation_id):
 
 
 def _bills_by_input_file(input_files):
+    # Uma consulta só, separada por arquivo depois.
+    bills_by_file = {input_file.pk: [] for input_file in input_files}
+
+    for bill in (
+        EnergyBill.objects
+        .filter(input_file__in=input_files)
+        .order_by("year", "month")
+    ):
+        bills_by_file[bill.input_file_id].append(bill)
+
     return [
         {
             "input_file": input_file,
-            "bills": (
-                EnergyBill.objects
-                .filter(input_file=input_file)
-                .order_by("year", "month")
-            ),
+            "bills": bills_by_file[input_file.pk],
         }
         for input_file in input_files
     ]

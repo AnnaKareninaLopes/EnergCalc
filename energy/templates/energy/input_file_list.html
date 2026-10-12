@@ -220,7 +220,16 @@
                                                 {% csrf_token %}
 
                                                 <button
-                                                    type="submit"
+                                                    {% if input_file.contas_editadas %}
+                                                        type="button"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#reprocessModal"
+                                                        data-action="{% url 'energy:input_file_process' pk=input_file.id %}"
+                                                        data-nome="{{ input_file.original_name }}"
+                                                        data-editadas="{{ input_file.contas_editadas }}"
+                                                    {% else %}
+                                                        type="submit"
+                                                    {% endif %}
                                                     class="btn btn-sm btn-outline-primary rounded-pill px-3"
                                                     title="Processar PDF"
                                                 >
@@ -552,5 +561,60 @@
     </div>
 
 </div>
+
+<div class="modal fade" id="reprocessModal" tabindex="-1" aria-labelledby="reprocessModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" class="modal-content" id="reprocessForm">
+            {% csrf_token %}
+
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="reprocessModalTitle">
+                    Reprocessar PDF
+                </h2>
+
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+
+            <div class="modal-body">
+                <p class="mb-2">
+                    <span class="fw-semibold" id="reprocessNome"></span>
+                    tem contas editadas manualmente:
+                    <span class="fw-semibold" id="reprocessEditadas"></span>.
+                </p>
+
+                <p class="text-muted small mb-0">
+                    Mantenha suas correções ou substitua pelos valores lidos do PDF.
+                </p>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">
+                    Cancelar
+                </button>
+
+                <button type="submit" name="editadas" value="substituir" class="btn btn-outline-danger rounded-pill px-3">
+                    Substituir pelos valores do PDF
+                </button>
+
+                <button type="submit" name="editadas" value="manter" class="btn btn-primary rounded-pill px-3">
+                    Manter minhas correções
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Preenche a janela com o arquivo do botão "Reprocessar" clicado.
+    document
+        .getElementById("reprocessModal")
+        .addEventListener("show.bs.modal", function (event) {
+            const botao = event.relatedTarget;
+
+            document.getElementById("reprocessForm").action = botao.dataset.action;
+            document.getElementById("reprocessNome").textContent = botao.dataset.nome;
+            document.getElementById("reprocessEditadas").textContent = botao.dataset.editadas;
+        });
+</script>
 
 {% endblock %}
