@@ -17,6 +17,11 @@ from .models import Results, ResultPerPeriod
 from core.models import MathematicalModel
 
 
+# Menor demanda contratada aceita no simulador (Grupo A).
+# A CONFIRMAR: valor provisório até conferir a regra da distribuidora.
+DEMANDA_MINIMA_GRUPO_A_KW = 30
+
+
 @login_required
 def calculation_create(request):
     if request.method == "POST":
@@ -399,6 +404,7 @@ def result_detail(request, pk):
                 "optimal_demand": result.optimal_demand,
                 "penalty_factor": penalty_factor,
                 "penalty_tolerance": penalty_tolerance,
+                "minimum_demand": DEMANDA_MINIMA_GRUPO_A_KW,
             },
         },
     )

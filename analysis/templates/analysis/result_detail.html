@@ -333,13 +333,31 @@
                         Demanda contratada (kW)
                     </label>
 
-                    <div class="d-flex align-items-center gap-3 d-print-none">
-                        <input
-                            type="range"
-                            class="form-range flex-grow-1"
-                            id="simulationRange"
-                            step="1"
-                        >
+                    <div class="d-flex align-items-start gap-3 d-print-none">
+
+                        <!-- barra e, embaixo dela, mínimo, ótima e máximo -->
+                        <div class="flex-grow-1" style="min-width: 0;">
+                            <input
+                                type="range"
+                                class="form-range mt-2"
+                                id="simulationRange"
+                                step="1"
+                            >
+
+                            <div class="position-relative small text-muted" style="height: 1.25rem;">
+                                <span id="simulationMin" class="position-absolute start-0"></span>
+
+                                <span
+                                    id="simulationOptimalLabel"
+                                    class="position-absolute text-nowrap"
+                                    style="transform: translateX(-50%);"
+                                >
+                                    Ótima: {{ result.optimal_demand }} kW
+                                </span>
+
+                                <span id="simulationMax" class="position-absolute end-0"></span>
+                            </div>
+                        </div>
 
                         <input
                             type="number"
@@ -349,14 +367,6 @@
                             min="0"
                             style="width: 100px;"
                         >
-                    </div>
-
-                    <div class="d-flex justify-content-between small text-muted mt-1 d-print-none">
-                        <span id="simulationMin"></span>
-                        <span>
-                            Ótima: {{ result.optimal_demand }} kW
-                        </span>
-                        <span id="simulationMax"></span>
                     </div>
 
                     <div id="simulationLimitNote" class="small text-danger mt-1 d-none d-print-none">
@@ -1129,10 +1139,14 @@
                 value => value !== null
             );
 
+            // Meses com medida 0 (ex.: conta faturada pela média) não
+            // entram; o piso é a demanda mínima do Grupo A.
+            const positiveMeasured = measuredValues.filter(value => value > 0);
+
             const rangeMin = Math.max(
-                0,
+                simulationParams.minimum_demand,
                 Math.floor(
-                    0.5 * Math.min(...measuredValues, optimalDemand)
+                    0.5 * Math.min(...positiveMeasured, optimalDemand)
                 )
             );
 
@@ -1155,6 +1169,38 @@
                 `${rangeMin} kW`;
             document.getElementById("simulationMax").textContent =
                 `${rangeMax} kW`;
+
+            // "Ótima" embaixo do ponto da barra (a bolinha tem 1rem = 16px).
+            const optimalMarker = document.getElementById("simulationOptimalLabel");
+            const optimalFraction = (optimalDemand - rangeMin) / (rangeMax - rangeMin);
+
+            optimalMarker.style.left =
+                `calc(${optimalFraction} * (100% - 16px) + 8px)`;
+
+            // Se encostar no mínimo ou no máximo (tela estreita), o "Ótima"
+            // desce para uma segunda linha.
+            function placeOptimalMarker() {
+                const labels = optimalMarker.parentElement;
+
+                optimalMarker.style.top = "0";
+                labels.style.height = "1.25rem";
+
+                const optimalBox = optimalMarker.getBoundingClientRect();
+
+                const overlaps = ["simulationMin", "simulationMax"].some(function (id) {
+                    const box = document.getElementById(id).getBoundingClientRect();
+
+                    return box.left < optimalBox.right + 4 && optimalBox.left < box.right + 4;
+                });
+
+                if (overlaps) {
+                    optimalMarker.style.top = "1.25rem";
+                    labels.style.height = "2.5rem";
+                }
+            }
+
+            placeOptimalMarker();
+            window.addEventListener("resize", placeOptimalMarker);
 
             function updateSimulation(contractedDemand, adjusted = false) {
                 lastSimulatedDemand = contractedDemand;
