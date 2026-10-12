@@ -85,6 +85,12 @@ def organiza_dados(pagina):
 
     dados["mes_conta"] = pagina["mes_conta"]
 
+    dados["numero_instalacao"] = pagina.get("numero_instalacao")
+
+    dados["numero_unidade_consumidora"] = pagina.get(
+        "numero_unidade_consumidora"
+    )
+
     dados["modalidade_tarifaria"] = (
         pagina["modalidade_tarifaria"]
     )

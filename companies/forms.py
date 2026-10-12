@@ -145,6 +145,7 @@ class InstallationForm(forms.ModelForm):
         fields = [
             "name",
             "installation_number",
+            "consumer_unit_number",
         ]
 
         widgets = {
@@ -157,7 +158,13 @@ class InstallationForm(forms.ModelForm):
             "installation_number": forms.TextInput(
                 attrs={
                     "class": "form-control",
-                    "placeholder": "Número da instalação (opcional)",
+                    "placeholder": "Conta antiga (opcional)",
+                }
+            ),
+            "consumer_unit_number": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Conta nova (opcional)",
                 }
             ),
         }
@@ -188,33 +195,13 @@ class InstallationForm(forms.ModelForm):
 
 class BaseInstallationFormSet(forms.BaseInlineFormSet):
 
-    def clean(self):
-        super().clean()
+    # O próprio formset já recusa nomes repetidos (restrição única
+    # company + name); aqui só trocamos a mensagem padrão do Django.
+    def get_unique_error_message(self, unique_check):
+        if "name" in unique_check:
+            return "Não é possível repetir o nome da instalação."
 
-        if any(self.errors):
-            return
-
-        names = []
-
-        for form in self.forms:
-            if not hasattr(form, "cleaned_data"):
-                continue
-
-            if form.cleaned_data.get("DELETE"):
-                continue
-
-            name = form.cleaned_data.get("name")
-
-            if not name:
-                continue
-
-            if name in names:
-                form.add_error(
-                    "name",
-                    "Não é possível repetir o nome da instalação.",
-                )
-
-            names.append(name)
+        return super().get_unique_error_message(unique_check)
 
 
 InstallationFormSet = forms.inlineformset_factory(

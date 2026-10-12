@@ -62,7 +62,7 @@
 
                 <div class="row g-3">
 
-                    <div class="col-md-8">
+                    <div class="col-md-6">
 
                         <label
                             class="form-label"
@@ -83,7 +83,7 @@
 
                     </div>
 
-                    <div class="col-md-4">
+                    <div class="col-md-3">
 
                         <label
                             class="form-label"
@@ -102,6 +102,33 @@
                             </div>
                         {% endif %}
 
+                    </div>
+
+                    <div class="col-md-3">
+
+                        <label
+                            class="form-label"
+                            for="{{ form.consumer_unit_number.id_for_label }}"
+                        >
+                            Unidade consumidora
+                        </label>
+
+                        {{ form.consumer_unit_number }}
+
+                        {% if form.consumer_unit_number.errors %}
+                            <div class="text-danger small mt-1">
+
+                                {{ form.consumer_unit_number.errors }}
+
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="col-12 form-text mt-1">
+                        Contas até 2025 trazem o número da instalação; as contas
+                        no layout novo trazem só o número da unidade consumidora.
+                        Preencha os dois para que o envio de PDF confira as contas.
                     </div>
 
                 </div>

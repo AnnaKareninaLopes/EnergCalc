@@ -1,3 +1,5 @@
+import re
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -192,10 +194,53 @@ def input_file_list(request, installation_id):
         },
     )
 
+def _apenas_digitos(texto):
+    return re.sub(r"\D", "", texto or "")
+
+
+def _identificar_conta(dados):
+    """
+    Retorna (tipo, numero_lido) do número que identifica a conta:
+    "instalacao" no layout antigo, "unidade" no layout novo,
+    ou (None, "") quando nenhum dos dois foi lido.
+    """
+    numero_instalacao = dados.get("numero_instalacao") or ""
+
+    if re.fullmatch(r"\d{10}", numero_instalacao):
+        return "instalacao", numero_instalacao
+
+    numero_unidade = dados.get("numero_unidade_consumidora") or ""
+
+    if re.fullmatch(r"[\d.\-]+", numero_unidade) and len(_apenas_digitos(numero_unidade)) >= 8:
+        return "unidade", numero_unidade
+
+    return None, ""
+
+
 def _process_input_file(input_file):
-    """Extrai e grava as contas de um InputFile. Retorna (sucesso, mensagem)."""
+    """
+    Extrai e grava as contas de um InputFile.
+    Retorna (sucesso, mensagem, avisos).
+
+    Cada conta é conferida pelo número que ela traz: número da
+    instalação (layout antigo) ou da unidade consumidora (layout novo).
+    Se esse número não estiver cadastrado, ele é preenchido a partir das
+    contas (quando todas trazem o mesmo). Contas de outra instalação não
+    são salvas e ficam nos avisos.
+    """
 
     caminho_pdf = input_file.original_file.path
+    installation = input_file.installation
+    avisos = []
+
+    cadastrados = {
+        "instalacao": _apenas_digitos(installation.installation_number),
+        "unidade": _apenas_digitos(installation.consumer_unit_number),
+    }
+    rotulos = {
+        "instalacao": "instalação",
+        "unidade": "unidade consumidora",
+    }
 
     try:
         dados_extraidos = extrair_dados_pdf(
@@ -208,24 +253,93 @@ def _process_input_file(input_file):
                 update_fields=["status", "updated_at"]
             )
 
-            return False, "Não foi possível extrair dados do arquivo."
+            return False, "Não foi possível extrair dados do arquivo.", avisos
 
         dados_organizados = processar_dados_extraidos(
             dados_extraidos
         )
 
-        with transaction.atomic():
+        contas = []
 
-            for dados in dados_organizados:
-                dados_energy_bill = dados_para_energy_bill(
-                    dados
+        for dados in dados_organizados:
+            dados_energy_bill = dados_para_energy_bill(
+                dados
+            )
+
+            month = dados_energy_bill.pop("month")
+            year = dados_energy_bill.pop("year")
+            tipo, numero_lido = _identificar_conta(dados)
+
+            contas.append(
+                (f"{month:02d}/{year}", month, year, dados_energy_bill, tipo, numero_lido)
+            )
+
+        nome = input_file.original_name
+        campos = {
+            "instalacao": "installation_number",
+            "unidade": "consumer_unit_number",
+        }
+        tipos_ambiguos = set()
+
+        # Campo vazio: se todas as contas daquele layout trazem o mesmo
+        # número, ele é cadastrado automaticamente. Se trazem números
+        # diferentes (PDF misturado), essas contas não são salvas.
+        for tipo in ("instalacao", "unidade"):
+            if cadastrados[tipo]:
+                continue
+
+            lidos = {}
+
+            for periodo, _, _, _, tipo_conta, numero_lido in contas:
+                if tipo_conta == tipo:
+                    lidos.setdefault(_apenas_digitos(numero_lido), (numero_lido, periodo))
+
+            if len(lidos) == 1:
+                digitos, (numero_lido, periodo) = next(iter(lidos.items()))
+
+                setattr(installation, campos[tipo], numero_lido)
+                installation.save(update_fields=[campos[tipo], "updated_at"])
+                cadastrados[tipo] = digitos
+
+                avisos.append(
+                    f"Número da {rotulos[tipo]} {numero_lido} cadastrado "
+                    f"automaticamente em \"{installation.name}\" a partir da "
+                    f"conta {periodo}. Confira na edição da instalação."
                 )
 
-                month = dados_energy_bill.pop("month")
-                year = dados_energy_bill.pop("year")
+            elif len(lidos) > 1:
+                tipos_ambiguos.add(tipo)
+
+                avisos.append(
+                    f"{nome}: tem contas de mais de uma {rotulos[tipo]} "
+                    f"({', '.join(n for n, _ in lidos.values())}) e "
+                    f"\"{installation.name}\" não tem esse número cadastrado. "
+                    f"Essas contas não foram salvas: cadastre o número na "
+                    f"edição da instalação e processe o arquivo de novo."
+                )
+
+        contas_puladas = []
+        contas_sem_numero_lido = []
+        contas_salvas = 0
+
+        with transaction.atomic():
+
+            for periodo, month, year, dados_energy_bill, tipo, numero_lido in contas:
+
+                if tipo is None:
+                    contas_sem_numero_lido.append(periodo)
+
+                elif tipo in tipos_ambiguos:
+                    continue
+
+                elif _apenas_digitos(numero_lido) != cadastrados[tipo]:
+                    contas_puladas.append(
+                        f"{periodo} ({rotulos[tipo]} {numero_lido})"
+                    )
+                    continue
 
                 EnergyBill.objects.update_or_create(
-                    installation=input_file.installation,
+                    installation=installation,
                     month=month,
                     year=year,
                     defaults={
@@ -234,13 +348,42 @@ def _process_input_file(input_file):
                     },
                 )
 
-            input_file.status = "processed"
+                contas_salvas += 1
+
+            if contas_salvas:
+                input_file.status = "processed"
+            else:
+                input_file.status = "error"
 
             input_file.save(
                 update_fields=["status", "updated_at"]
             )
 
-        return True, "Conta processada com sucesso."
+        if contas_sem_numero_lido:
+            avisos.append(
+                f"{nome}: não foi possível ler o número da instalação nem da "
+                f"unidade consumidora em {', '.join(contas_sem_numero_lido)}. "
+                f"Confira se são de \"{installation.name}\"."
+            )
+
+        if not contas_salvas:
+            if contas_puladas:
+                mensagem = (
+                    f"{nome}: nenhuma conta é de \"{installation.name}\". "
+                    f"Contas encontradas: {', '.join(contas_puladas)}."
+                )
+            else:
+                mensagem = f"{nome}: nenhuma conta foi salva."
+
+            return False, mensagem, avisos
+
+        if contas_puladas:
+            avisos.append(
+                f"{nome}: {len(contas_puladas)} conta(s) de outra instalação "
+                f"não foram salvas: {', '.join(contas_puladas)}."
+            )
+
+        return True, "Conta processada com sucesso.", avisos
 
     except Exception as error:
         input_file.status = "error"
@@ -254,7 +397,7 @@ def _process_input_file(input_file):
             f"{input_file.original_name}: {error}"
         )
 
-        return False, "Ocorreu um erro ao processar o arquivo."
+        return False, "Ocorreu um erro ao processar o arquivo.", avisos
 
 
 @login_required
@@ -265,7 +408,10 @@ def input_file_process(request, pk):
         installation__company__owner=request.user,
     )
 
-    success, message = _process_input_file(input_file)
+    success, message, avisos = _process_input_file(input_file)
+
+    for aviso in avisos:
+        messages.warning(request, aviso)
 
     if success:
         messages.success(request, message)
@@ -310,14 +456,24 @@ def input_file_process_batch(request, installation_id):
         else:
             processed_ids = []
             error_count = 0
+            avisos = []
 
             for input_file in input_files:
-                success, _ = _process_input_file(input_file)
+                success, message, avisos_arquivo = _process_input_file(input_file)
+
+                for aviso in avisos_arquivo:
+                    # o aviso de "sem número cadastrado" se repete por arquivo
+                    if aviso not in avisos:
+                        avisos.append(aviso)
 
                 if success:
                     processed_ids.append(str(input_file.id))
                 else:
                     error_count += 1
+                    messages.error(request, message)
+
+            for aviso in avisos:
+                messages.warning(request, aviso)
 
             if processed_ids:
                 messages.success(

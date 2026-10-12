@@ -195,7 +195,10 @@
                 }
             });
 
-            const alertas = document.querySelectorAll(".alert-dismissible");
+            // avisos e erros ficam até o usuário fechar
+            const alertas = document.querySelectorAll(
+                ".alert-dismissible.alert-success, .alert-dismissible.alert-info"
+            );
 
             setTimeout(function() {
                 alertas.forEach(function(alerta) {

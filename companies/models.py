@@ -138,6 +138,13 @@ class Installation(models.Model):
         verbose_name="Número da instalação",
     )
 
+    # Contas no layout novo (a partir de 2026) trazem só este número.
+    consumer_unit_number = models.CharField(
+        max_length=50,
+        blank=True,
+        verbose_name="Número da unidade consumidora",
+    )
+
     is_active = models.BooleanField(
         default=True,
         verbose_name="Ativa",

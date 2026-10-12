@@ -282,7 +282,7 @@
 
                             {{ installation_form.id }}
 
-                            <div class="col-md-5">
+                            <div class="col-md-4">
                                 {% if forloop.first %}
                                     <label class="form-label">Nome da instalação</label>
                                 {% endif %}
@@ -296,7 +296,7 @@
                                 {% endif %}
                             </div>
 
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 {% if forloop.first %}
                                     <label class="form-label">Número da instalação</label>
                                 {% endif %}
@@ -304,7 +304,15 @@
                                 {{ installation_form.installation_number }}
                             </div>
 
-                            <div class="col-md-3 d-flex align-items-center {% if forloop.first %}pt-4{% endif %}">
+                            <div class="col-md-3">
+                                {% if forloop.first %}
+                                    <label class="form-label">Unidade consumidora</label>
+                                {% endif %}
+
+                                {{ installation_form.consumer_unit_number }}
+                            </div>
+
+                            <div class="col-md-2 d-flex align-items-center {% if forloop.first %}pt-4{% endif %}">
                                 {% if installation_form.instance.pk %}
                                     <div class="form-check">
                                         {{ installation_form.DELETE }}
@@ -323,13 +331,16 @@
 
                 <template id="emptyInstallationForm">
                     <div class="row g-3 align-items-start mb-2 installation-row">
-                        <div class="col-md-5">
+                        <div class="col-md-4">
                             {{ formset.empty_form.name }}
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             {{ formset.empty_form.installation_number }}
                         </div>
-                        <div class="col-md-3"></div>
+                        <div class="col-md-3">
+                            {{ formset.empty_form.consumer_unit_number }}
+                        </div>
+                        <div class="col-md-2"></div>
                     </div>
                 </template>
 

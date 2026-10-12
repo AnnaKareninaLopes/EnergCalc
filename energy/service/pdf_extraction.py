@@ -8,6 +8,13 @@ AREAS = {
 
     "mes_conta": (285, 63, 355, 78),
 
+    # Layout antigo: número da instalação (abaixo de "N.º DA INSTALAÇÃO").
+    "numero_instalacao": (125, 148, 232, 164.5),
+
+    # Layout novo (a partir de 2026): número da unidade consumidora
+    # (abaixo de "N.º DA UNIDADE CONSUMIDORA"), ex.: 7.013.394.018-60.
+    "numero_unidade_consumidora": (60, 148, 195, 164.5),
+
     "nome_modalidade_tarifaria": (
         300, 170, 380, 183
     ),
