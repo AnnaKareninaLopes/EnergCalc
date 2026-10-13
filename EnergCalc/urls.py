@@ -20,8 +20,7 @@ from django.shortcuts import redirect
 from django.urls import path, include
 
 from . import views
-from django.conf.urls.static import static
-from django.conf import settings
+from energy.views import protected_media
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -32,9 +31,7 @@ urlpatterns = [
     path('', lambda request: redirect('accounts:login')),
     path('logout/', auth_views.LogoutView.as_view(next_page='accounts:login'), name='logout'),
     path('painel/', views.index, name='index'),
-]
 
-if settings.DEBUG:
-    urlpatterns += static(
-        settings.MEDIA_URL, document_root=settings.MEDIA_ROOT
-    )
+    # PDFs enviados: só o dono abre (antes eram servidos para qualquer um)
+    path('media/<path:path>', protected_media, name='protected_media'),
+]

@@ -1,0 +1,34 @@
+# O que NÃO entra na imagem do Docker (funciona como o .gitignore).
+
+# Ambiente virtual do Windows (no contêiner o pip instala tudo de novo)
+.venv/
+venv/
+env/
+
+# Segredos: o contêiner recebe as variáveis pelo docker-compose (.env.docker)
+.env
+.env.*
+
+# Arquivos enviados e estáticos gerados (vão para volumes, não para a imagem)
+media/
+staticfiles/
+
+# Coisas só do desenvolvimento
+docs/
+teste_*.py
+node_modules/
+package.json
+package-lock.json
+
+# Git, IDE e cache do Python
+.git/
+.gitignore
+.idea/
+.vscode/
+__pycache__/
+*.py[cod]
+
+# Arquivos do próprio Docker (não precisam estar dentro da imagem)
+Dockerfile
+docker-compose.yml
+.dockerignore

@@ -1,0 +1,65 @@
+# Sobe o EnergCalc completo: banco (db), Django (web) e nginx.
+# Uso: docker compose up --build    → abre em http://localhost:8080
+
+services:
+
+  # ---------------- PostgreSQL ----------------
+  db:
+    # Imagem oficial do PostgreSQL, versão 18.
+    image: postgres:18
+    # Usuário, senha e nome do banco vêm do .env.docker (POSTGRES_*).
+    # Na primeira vez, a imagem cria o banco com esses dados.
+    env_file: .env.docker
+    volumes:
+      # Os dados do banco ficam no volume "postgres_data" e sobrevivem
+      # quando o contêiner é apagado e recriado.
+      # (A partir do PostgreSQL 18 o volume vai em /var/lib/postgresql.)
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      # De 5 em 5 segundos pergunta ao PostgreSQL se ele já aceita conexões.
+      # ($$ = um $ literal: quem lê a variável é o contêiner, não o compose.)
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ---------------- Django + gunicorn ----------------
+  web:
+    # Monta a imagem a partir do Dockerfile desta pasta.
+    build: .
+    env_file: .env.docker
+    volumes:
+      # collectstatic grava aqui; o nginx lê do mesmo volume.
+      - static_files:/app/staticfiles
+      # PDFs enviados; o nginx também lê daqui (via X-Accel-Redirect).
+      - media_files:/app/media
+    depends_on:
+      db:
+        # Só inicia quando o healthcheck do banco disser que ele está pronto
+        # (senão o migrate do entrypoint.sh falharia).
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ---------------- nginx ----------------
+  nginx:
+    # Imagem oficial do nginx (versão estável, base Alpine, bem pequena).
+    image: nginx:stable-alpine
+    ports:
+      # "porta no seu computador : porta no contêiner"
+      - "8080:80"
+    volumes:
+      # Nossa configuração no lugar da padrão (:ro = só leitura).
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - static_files:/app/staticfiles:ro
+      - media_files:/app/media:ro
+    depends_on:
+      - web
+    restart: unless-stopped
+
+# Volumes nomeados: o Docker guarda e cuida deles.
+# Só somem com "docker compose down -v" (o -v apaga os volumes!).
+volumes:
+  postgres_data:
+  static_files:
+  media_files:

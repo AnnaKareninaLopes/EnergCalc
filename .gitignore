@@ -23,6 +23,8 @@ local_settings.py
 # Env / secrets
 .env
 .env.*
+# exceção: o modelo sem senhas vai para o git
+!.env.docker.example
 
 # Node
 node_modules/

@@ -1,7 +1,12 @@
+from pathlib import Path
+from urllib.parse import quote
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Count
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -643,3 +648,35 @@ def energy_bill_delete_manual(request, pk):
         "energy:input_file_list",
         installation_id=installation_id,
     )
+
+
+@login_required
+def protected_media(request, path):
+    """
+    Entrega um PDF enviado só para o dono dele.
+    Responde 404 para quem não é dono (sem revelar que o arquivo existe).
+    """
+    input_file = (
+        InputFile.objects
+        .filter(installation__company__owner=request.user)
+        .filter(Q(original_file=path) | Q(processed_file=path))
+        .first()
+    )
+
+    if not input_file:
+        raise Http404
+
+    # No Docker o nginx envia o arquivo: o Django só confere o dono e avisa
+    # o nginx pelo cabeçalho X-Accel-Redirect (pasta "internal" do nginx).
+    if settings.SERVE_MEDIA_WITH_NGINX:
+        response = HttpResponse(content_type="application/pdf")
+        response["X-Accel-Redirect"] = f"/protected-media/{quote(path)}"
+        return response
+
+    # Sem nginx (runserver no Windows), o próprio Django envia.
+    full_path = Path(settings.MEDIA_ROOT) / path
+
+    if not full_path.is_file():
+        raise Http404
+
+    return FileResponse(open(full_path, "rb"), content_type="application/pdf")
