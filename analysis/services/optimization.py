@@ -1,6 +1,9 @@
 import pulp as pl
 from pulp import lpSum
 
+# REN ANEEL nº 1.000/2021, art. 148, III: demanda contratada mínima do Grupo A
+DEMANDA_MINIMA_GRUPO_A_KW = 30
+
 
 def period_cost(
     contracted_demand,
@@ -69,7 +72,11 @@ def calculate_optimal_demand(
 
     penalty_factor = float(penalty_factor)
     penalty_tolerance = float(penalty_tolerance)
-    big_m = 1e5
+    # M = maior demanda medida: é o menor valor que ainda deixa as duas
+    # restrições com M sempre satisfeitas quando "desligadas", pois
+    # D_t - (1 + ε)C <= D_t e D_t - C <= D_t para todo C >= 0.
+    # Um M muito maior que isso enfraquece a relaxação linear do CBC.
+    big_m = max(float(q) for q in quantities_with_icms)
 
     model = pl.LpProblem(
         "Demanda_Contratada_MILP",
@@ -79,7 +86,7 @@ def calculate_optimal_demand(
     optimal_demand = pl.LpVariable(
         "C",
         cat="Integer",
-        lowBound=0,
+        lowBound=DEMANDA_MINIMA_GRUPO_A_KW,
     )
 
     penalty_activated = pl.LpVariable.dicts(
@@ -94,10 +101,11 @@ def calculate_optimal_demand(
         lowBound=0,
     )
 
+    # contínua: assume valor inteiro naturalmente (C e D_t são inteiros) e
+    # deixa menos variáveis inteiras para o CBC
     unused_demand = pl.LpVariable.dicts(
         "d_s",
         range(number_of_periods),
-        cat="Integer",
         lowBound=0,
     )
 

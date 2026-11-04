@@ -12,14 +12,9 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from .forms import CalculationForm
 from .services.calculation_data import build_model_data
-from .services.optimization import calculate_optimal_demand, period_cost
+from .services.optimization import DEMANDA_MINIMA_GRUPO_A_KW, calculate_optimal_demand, period_cost
 from .models import Results, ResultPerPeriod
 from core.models import MathematicalModel
-
-
-# Menor demanda contratada aceita no simulador (Grupo A).
-# A CONFIRMAR: valor provisório até conferir a regra da distribuidora.
-DEMANDA_MINIMA_GRUPO_A_KW = 30
 
 
 @login_required
