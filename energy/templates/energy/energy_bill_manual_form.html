@@ -13,6 +13,10 @@
             <p class="text-muted mb-0">
                 Informe os dados da conta de energia.
             </p>
+
+            <p class="text-muted small mb-0 mt-1">
+                Campos com <span class="text-danger">*</span> são obrigatórios.
+            </p>
         </div>
 
         <a
@@ -53,7 +57,7 @@
                             for="{{ form.company.id_for_label }}"
                             class="form-label"
                         >
-                            Empresa
+                            Empresa <span class="text-danger">*</span>
                         </label>
 
                         {{ form.company }}
@@ -70,7 +74,7 @@
                             for="{{ form.installation.id_for_label }}"
                             class="form-label"
                         >
-                            Instalação
+                            Instalação <span class="text-danger">*</span>
                         </label>
 
                         {{ form.installation }}
@@ -88,7 +92,7 @@
                             for="{{ form.month.id_for_label }}"
                             class="form-label"
                         >
-                            Mês
+                            Mês <span class="text-danger">*</span>
                         </label>
 
                         {{ form.month }}
@@ -106,7 +110,7 @@
                             for="{{ form.year.id_for_label }}"
                             class="form-label"
                         >
-                            Ano
+                            Ano <span class="text-danger">*</span>
                         </label>
 
                         {{ form.year }}
@@ -124,7 +128,7 @@
                             for="{{ form.tariff_type.id_for_label }}"
                             class="form-label"
                         >
-                            Modalidade tarifária
+                            Modalidade tarifária <span class="text-danger">*</span>
                         </label>
 
                         {{ form.tariff_type }}
@@ -153,7 +157,7 @@
                             for="{{ form.demand_with_icms_kw.id_for_label }}"
                             class="form-label"
                         >
-                            Demanda (kW)
+                            Demanda (kW) <span class="text-danger">*</span>
                         </label>
 
                         {{ form.demand_with_icms_kw }}
@@ -171,7 +175,7 @@
                             for="{{ form.demand_with_icms_unit_price.id_for_label }}"
                             class="form-label"
                         >
-                            Preço unitário (R$/kW)
+                            Preço unitário (R$/kW) <span class="text-danger">*</span>
                         </label>
 
                         {{ form.demand_with_icms_unit_price }}
@@ -218,7 +222,7 @@
                             for="{{ form.demand_without_icms_unit_price.id_for_label }}"
                             class="form-label"
                         >
-                            Preço unitário (R$/kW)
+                            Preço unitário (R$/kW) <span class="text-danger">*</span>
                         </label>
 
                         {{ form.demand_without_icms_unit_price }}
@@ -265,7 +269,7 @@
                             for="{{ form.contracted_demand.id_for_label }}"
                             class="form-label"
                         >
-                            Demanda contratada (kW)
+                            Demanda contratada (kW) <span class="text-danger">*</span>
                         </label>
 
                         {{ form.contracted_demand }}
@@ -347,7 +351,8 @@ document.addEventListener("DOMContentLoaded", function () {
             function (opt) { return opt.value; }
         );
 
-        if (realOptions.length === 1) {
+        // só pré-seleciona depois que uma empresa foi escolhida
+        if (selectedCompany && realOptions.length === 1) {
             installationSelect.value = realOptions[0].value;
         }
     }

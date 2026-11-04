@@ -34,8 +34,10 @@ class CalculationForm(forms.Form):
 
     description = forms.CharField(
         label="Descrição",
-        required=False,
         max_length=200,
+        error_messages={
+            "required": "Informe uma descrição para o cálculo.",
+        },
         widget=forms.TextInput(
             attrs={
                 "class": "form-control",

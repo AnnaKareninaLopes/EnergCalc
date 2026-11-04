@@ -41,6 +41,11 @@ urlpatterns = [
         name="input_file_delete",
     ),
     path(
+        "arquivos/instalacao/<int:installation_id>/excluir-lote/",
+        views.input_file_delete_batch,
+        name="input_file_delete_batch",
+    ),
+    path(
         "arquivos/<int:pk>/contas/",
         views.input_file_bills,
         name="input_file_bills",

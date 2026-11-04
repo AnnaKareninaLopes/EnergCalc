@@ -12,6 +12,10 @@
         <p class="text-muted mb-0">
             Selecione a instalação e envie uma ou mais contas em PDF.
         </p>
+
+        <p class="text-muted small mb-0 mt-1">
+            Campos com <span class="text-danger">*</span> são obrigatórios.
+        </p>
     </div>
 
     <div class="card border-0 shadow-sm">
@@ -36,7 +40,7 @@
                         for="{{ form.company.id_for_label }}"
                         class="form-label"
                     >
-                        {{ form.company.label }}
+                        {{ form.company.label }} <span class="text-danger">*</span>
                     </label>
 
                     {{ form.company }}
@@ -53,7 +57,7 @@
                         for="{{ form.installation.id_for_label }}"
                         class="form-label"
                     >
-                        {{ form.installation.label }}
+                        {{ form.installation.label }} <span class="text-danger">*</span>
                     </label>
 
                     {{ form.installation }}
@@ -75,7 +79,7 @@
                         for="{{ form.original_files.id_for_label }}"
                         class="form-label"
                     >
-                        {{ form.original_files.label }}
+                        {{ form.original_files.label }} <span class="text-danger">*</span>
                     </label>
 
                     {{ form.original_files }}
@@ -157,7 +161,8 @@ document.addEventListener("DOMContentLoaded", function () {
             function (opt) { return opt.value; }
         );
 
-        if (realOptions.length === 1) {
+        // só pré-seleciona depois que uma empresa foi escolhida
+        if (selectedCompany && realOptions.length === 1) {
             installationSelect.value = realOptions[0].value;
         }
     }

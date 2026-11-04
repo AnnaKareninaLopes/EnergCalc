@@ -16,6 +16,10 @@ def create_account(request):
         form = CustomUserCreationForm(request.POST)
         if form.is_valid():
             form.save()
+            messages.success(
+                request,
+                "Conta criada com sucesso! Faça login para continuar.",
+            )
             return redirect('accounts:login')
 
     return render(request, 'accounts/create_account.html', {'form': form})

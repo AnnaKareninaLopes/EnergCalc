@@ -18,6 +18,12 @@
                     <form action="{% url 'accounts:login' %}" method="post">
                         {% csrf_token %}
 
+                        {% for message in messages %}
+                            <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-{{ message.tags }}{% endif %}" role="alert">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+
                         {% if form.errors %}
                             <div class="alert alert-danger" role="alert">
                                 Usuário ou senha incorretos. Por favor, tente novamente.

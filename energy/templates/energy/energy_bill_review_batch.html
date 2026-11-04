@@ -14,6 +14,10 @@
             <p class="text-muted mb-0">
                 {{ installation.name }} — {{ installation.company.name }}
             </p>
+
+            <p class="text-muted small mb-0 mt-1">
+                Campos com <span class="text-danger">*</span> são obrigatórios.
+            </p>
         </div>
 
         <a
@@ -54,13 +58,13 @@
                             <thead class="table-light">
                                 <tr>
                                     <th class="px-4 py-3">Mês / Ano</th>
-                                    <th class="py-3">Modalidade tarifária</th>
-                                    <th class="py-3">Demanda c/ ICMS</th>
-                                    <th class="py-3">Preço unit. c/ ICMS</th>
+                                    <th class="py-3">Modalidade tarifária <span class="text-danger">*</span></th>
+                                    <th class="py-3">Demanda c/ ICMS <span class="text-danger">*</span></th>
+                                    <th class="py-3">Preço unit. c/ ICMS <span class="text-danger">*</span></th>
                                     <th class="py-3">Demanda s/ ICMS</th>
-                                    <th class="py-3">Preço unit. s/ ICMS</th>
+                                    <th class="py-3">Preço unit. s/ ICMS <span class="text-danger">*</span></th>
                                     <th class="py-3">Alíquota ICMS</th>
-                                    <th class="py-3 pe-4">Demanda contratada</th>
+                                    <th class="py-3 pe-4">Demanda contratada <span class="text-danger">*</span></th>
                                 </tr>
                             </thead>
 

@@ -38,6 +38,10 @@
 
             </p>
 
+            <p class="text-muted small mb-0 mt-1">
+                Campos com <span class="text-danger">*</span> são obrigatórios.
+            </p>
+
         </div>
 
     </div>
@@ -60,6 +64,8 @@
                     </div>
                 {% endif %}
 
+                {% include "companies/includes/aviso_numero_instalacao.html" %}
+
                 <div class="row g-3">
 
                     <div class="col-md-6">
@@ -68,7 +74,7 @@
                             class="form-label"
                             for="{{ form.name.id_for_label }}"
                         >
-                            Nome da instalação
+                            Nome da instalação <span class="text-danger">*</span>
                         </label>
 
                         {{ form.name }}
@@ -123,12 +129,6 @@
                             </div>
                         {% endif %}
 
-                    </div>
-
-                    <div class="col-12 form-text mt-1">
-                        Contas até 2025 trazem o número da instalação; as contas
-                        no layout novo trazem só o número da unidade consumidora.
-                        Preencha os dois para que o envio de PDF confira as contas.
                     </div>
 
                 </div>

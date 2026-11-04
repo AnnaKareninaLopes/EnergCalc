@@ -47,8 +47,8 @@ class CustomUserCreationForm(UserCreationForm):
             'email': 'E-mail',
             'first_name': 'Nome',
             'last_name': 'Sobrenome',
-            'phone': 'Telefone',
-            'job_title': 'Cargo',
+            'phone': 'Telefone (opcional)',
+            'job_title': 'Cargo (opcional)',
             'password1': 'Senha',
             'password2': 'Confirme a senha',
         }

@@ -6,8 +6,11 @@ As views só chamam processar_arquivo(); as outras funções são as etapas.
 """
 import re
 from dataclasses import dataclass, field
+from urllib.parse import urlencode
 
 from django.db import transaction
+from django.urls import reverse
+from django.utils.html import format_html
 
 from companies.models import Installation
 from core.utils import INSTALACAO_REGEX, UNIDADE_CONSUMIDORA_REGEX
@@ -129,6 +132,28 @@ def ler_contas(input_file):
     return contas
 
 
+def link_edicao_instalacao(installation, texto):
+    """
+    Link para a edição da instalação, para usar dentro de um aviso.
+    O "Voltar" da edição (?next=) leva às contas dessa instalação.
+    """
+    url = reverse(
+        "companies:installation_update",
+        kwargs={"installation_id": installation.id},
+    )
+    voltar = reverse(
+        "energy:input_file_list",
+        kwargs={"installation_id": installation.id},
+    )
+
+    return format_html(
+        '<a href="{}?{}" class="alert-link">{}</a>',
+        url,
+        urlencode({"next": voltar}),
+        texto,
+    )
+
+
 def cadastrar_numeros(input_file, contas, avisos):
     """
     Campo vazio na instalação: se todas as contas daquele layout trazem o
@@ -165,11 +190,18 @@ def cadastrar_numeros(input_file, contas, avisos):
             bloqueados.add(tipo)
 
             avisos.append(
-                f"{nome}: tem contas de mais de uma {ROTULOS[tipo]} "
-                f"({', '.join(n for n, _ in lidos.values())}) e "
-                f"\"{installation.name}\" não tem esse número cadastrado. "
-                f"Essas contas não foram salvas: cadastre o número na "
-                f"edição da instalação e processe o arquivo de novo."
+                format_html(
+                    '{}: tem contas de mais de uma {} ({}) e "{}" não tem '
+                    "esse número cadastrado. Essas contas não foram salvas: "
+                    "{} e processe o arquivo de novo.",
+                    nome,
+                    ROTULOS[tipo],
+                    ", ".join(n for n, _ in lidos.values()),
+                    installation.name,
+                    link_edicao_instalacao(
+                        installation, "cadastre o número na edição da instalação"
+                    ),
+                )
             )
             continue
 
@@ -194,10 +226,20 @@ def cadastrar_numeros(input_file, contas, avisos):
         installation.save(update_fields=[campo, "updated_at"])
         cadastrados[tipo] = digitos
 
+        # format_html escapa os valores (o nome da instalação foi digitado
+        # pelo usuário) e marca o texto como seguro, para o link aparecer.
         avisos.append(
-            f"Número da {ROTULOS[tipo]} {numero_lido} cadastrado "
-            f"automaticamente em \"{installation.name}\" a partir da "
-            f"conta {periodo}. Confira na edição da instalação."
+            format_html(
+                'Número da {} {} cadastrado automaticamente em "{}" a '
+                "partir da conta {}. {}",
+                ROTULOS[tipo],
+                numero_lido,
+                installation.name,
+                periodo,
+                link_edicao_instalacao(
+                    installation, "Conferir na edição da instalação"
+                ),
+            )
         )
 
     return cadastrados, bloqueados
@@ -213,10 +255,11 @@ def gravar_contas(input_file, contas, cadastrados, bloqueados,
     for conta in contas:
 
         if conta.tipo is None:
-            # número ilegível: salva e avisa
+            # número ilegível: sem como conferir a instalação, não salva
             resultado.sem_numero.append(conta.periodo)
+            continue
 
-        elif conta.tipo in bloqueados:
+        if conta.tipo in bloqueados:
             continue
 
         elif apenas_digitos(conta.numero_lido) != cadastrados[conta.tipo]:
@@ -297,10 +340,21 @@ def montar_avisos(input_file, resultado, avisos):
     nome = input_file.original_name
 
     if resultado.sem_numero:
+        manual_url = reverse("energy:energy_bill_create_manual")
+
         avisos.append(
-            f"{nome}: não foi possível ler o número da instalação nem da "
-            f"unidade consumidora em {', '.join(resultado.sem_numero)}. "
-            f"Confira se são de \"{installation.name}\"."
+            format_html(
+                "{}: não foi possível ler o número da instalação nem da "
+                "unidade consumidora em {}. Sem o número não dá para "
+                'conferir se são de "{}", por isso essas contas não foram '
+                'salvas. Se forem, <a href="{}?{}" class="alert-link">'
+                "lance manualmente</a>.",
+                nome,
+                ", ".join(resultado.sem_numero),
+                installation.name,
+                manual_url,
+                urlencode({"installation": installation.id}),
+            )
         )
 
     if resultado.mantidas:
@@ -349,7 +403,7 @@ def processar_arquivo(input_file, substituir_editadas=False, meses_do_lote=None)
         if contas is None:
             _salvar_status(input_file, "error")
 
-            return False, "Não foi possível extrair dados do arquivo.", avisos
+            return False, f"{nome}: não foi possível extrair dados do arquivo.", avisos
 
         with transaction.atomic():
             cadastrados, bloqueados = cadastrar_numeros(input_file, contas, avisos)
@@ -394,7 +448,7 @@ def processar_arquivo(input_file, substituir_editadas=False, meses_do_lote=None)
 
         print(f"Erro ao processar {nome}: {error}")
 
-        return False, "Ocorreu um erro ao processar o arquivo.", avisos
+        return False, f"{nome}: ocorreu um erro ao processar o arquivo.", avisos
 
 
 def _salvar_status(input_file, status):

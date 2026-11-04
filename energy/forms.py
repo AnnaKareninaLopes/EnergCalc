@@ -208,8 +208,24 @@ class EnergyBillForm(forms.ModelForm):
             ),
         }
 
+    # Valores usados no cálculo da demanda ótima: no model eles podem ficar
+    # vazios (a conta é criada pelo PDF antes da revisão), mas no formulário
+    # são obrigatórios para a conta não chegar incompleta ao Novo Cálculo.
+    CAMPOS_DO_CALCULO = (
+        "demand_with_icms_kw",
+        "demand_with_icms_unit_price",
+        "demand_without_icms_unit_price",
+        "contracted_demand",
+    )
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+        for campo in self.CAMPOS_DO_CALCULO:
+            self.fields[campo].required = True
+            self.fields[campo].error_messages["required"] = (
+                "Informe este valor: ele é usado no cálculo."
+            )
 
         for campo in ("demand_with_icms_unit_price", "demand_without_icms_unit_price"):
             valor = self.initial.get(campo)

@@ -164,13 +164,13 @@ class InstallationForm(forms.ModelForm):
             "installation_number": forms.TextInput(
                 attrs={
                     "class": "form-control",
-                    "placeholder": "Ex.: 0000000000 (conta antiga, opcional)",
+                    "placeholder": "Ex.: 0000000000",
                 }
             ),
             "consumer_unit_number": forms.TextInput(
                 attrs={
                     "class": "form-control",
-                    "placeholder": "Ex.: 0.000.000.000-00 (conta nova, opcional)",
+                    "placeholder": "Ex.: 0.000.000.000-00",
                 }
             ),
         }

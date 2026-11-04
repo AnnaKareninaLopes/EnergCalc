@@ -28,6 +28,10 @@
 
             </p>
 
+            <p class="text-muted small mb-0 mt-1">
+                Campos com <span class="text-danger">*</span> são obrigatórios.
+            </p>
+
         </div>
 
     </div>
@@ -58,7 +62,7 @@
                             class="form-label"
                             for="{{ form.name.id_for_label }}"
                         >
-                            Nome da empresa
+                            Nome da empresa <span class="text-danger">*</span>
                         </label>
 
                         {{ form.name }}
@@ -79,7 +83,7 @@
                             class="form-label"
                             for="{{ form.zipcode.id_for_label }}"
                         >
-                            CEP
+                            CEP <span class="text-danger">*</span>
                         </label>
 
                         {{ form.zipcode }}
@@ -100,7 +104,7 @@
                             class="form-label"
                             for="{{ form.street.id_for_label }}"
                         >
-                            Logradouro
+                            Logradouro <span class="text-danger">*</span>
                         </label>
 
                         {{ form.street }}
@@ -121,7 +125,7 @@
                             class="form-label"
                             for="{{ form.number.id_for_label }}"
                         >
-                            Número
+                            Número <span class="text-danger">*</span>
                         </label>
 
                         {{ form.number }}
@@ -163,7 +167,7 @@
                             class="form-label"
                             for="{{ form.neighborhood.id_for_label }}"
                         >
-                            Bairro
+                            Bairro <span class="text-danger">*</span>
                         </label>
 
                         {{ form.neighborhood }}
@@ -184,7 +188,7 @@
                             class="form-label"
                             for="{{ form.city.id_for_label }}"
                         >
-                            Cidade
+                            Cidade <span class="text-danger">*</span>
                         </label>
 
                         {{ form.city }}
@@ -205,7 +209,7 @@
                             class="form-label"
                             for="{{ form.state.id_for_label }}"
                         >
-                            Estado
+                            Estado <span class="text-danger">*</span>
                         </label>
 
                         {{ form.state }}
@@ -226,7 +230,7 @@
                             class="form-label"
                             for="{{ form.country.id_for_label }}"
                         >
-                            País
+                            País <span class="text-danger">*</span>
                         </label>
 
                         {{ form.country }}
@@ -274,6 +278,8 @@
                     </div>
                 {% endif %}
 
+                {% include "companies/includes/aviso_numero_instalacao.html" %}
+
                 <div id="installationRows">
 
                     {% for installation_form in formset %}
@@ -284,7 +290,7 @@
 
                             <div class="col-md-4">
                                 {% if forloop.first %}
-                                    <label class="form-label">Nome da instalação</label>
+                                    <label class="form-label">Nome da instalação <span class="text-danger">*</span></label>
                                 {% endif %}
 
                                 {{ installation_form.name }}

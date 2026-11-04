@@ -404,6 +404,82 @@ def input_file_delete(request, pk):
     )
 
 
+def _ids_do_post(request, nome):
+    """Ids marcados nas caixas de seleção (ignora valores que não são número)."""
+    return [valor for valor in request.POST.getlist(nome) if valor.isdigit()]
+
+
+@login_required
+@require_POST
+def input_file_delete_batch(request, installation_id):
+    """
+    Exclui os PDFs e as contas manuais marcados na página de contas.
+    PDFs com contas extraídas continuam protegidos, como na exclusão
+    de um arquivo só: são pulados e listados no aviso.
+    """
+    installation = get_object_or_404(
+        Installation,
+        id=installation_id,
+        company__owner=request.user,
+    )
+
+    # filtrar pela instalação garante que só entra o que é do usuário
+    input_files = InputFile.objects.filter(
+        pk__in=_ids_do_post(request, "input_file_ids"),
+        installation=installation,
+    ).order_by("original_name")
+
+    manual_bills = EnergyBill.objects.filter(
+        pk__in=_ids_do_post(request, "manual_bill_ids"),
+        installation=installation,
+        source="manual",
+        input_file__isnull=True,
+    )
+
+    if not input_files and not manual_bills:
+        messages.warning(request, "Nenhum item selecionado para exclusão.")
+
+        return redirect("energy:input_file_list", installation_id=installation.id)
+
+    arquivos_excluidos = 0
+    pulados = []
+
+    for input_file in input_files:
+        if input_file.energy_bills.exists():
+            pulados.append(input_file.original_name)
+            continue
+
+        if input_file.original_file:
+            input_file.original_file.delete(save=False)
+
+        input_file.delete()
+        arquivos_excluidos += 1
+
+    # delete() devolve (total, {modelo: quantidade}); conta só as EnergyBill
+    _, por_modelo = manual_bills.delete()
+    contas_excluidas = por_modelo.get("energy.EnergyBill", 0)
+
+    partes = []
+
+    if arquivos_excluidos:
+        partes.append(f"{arquivos_excluidos} arquivo(s)")
+
+    if contas_excluidas:
+        partes.append(f"{contas_excluidas} conta(s) manual(is)")
+
+    if partes:
+        messages.success(request, f"{' e '.join(partes)} excluído(s) com sucesso.")
+
+    if pulados:
+        messages.warning(
+            request,
+            f"Não foram excluídos porque têm contas extraídas: "
+            f"{', '.join(pulados)}.",
+        )
+
+    return redirect("energy:input_file_list", installation_id=installation.id)
+
+
 @login_required
 def input_file_bills(request, pk):
     input_file = get_object_or_404(

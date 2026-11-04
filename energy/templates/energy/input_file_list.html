@@ -26,7 +26,7 @@
             </p>
 
             <h1 class="fs-3 mb-1">
-                Contas de {{ installation.name }}
+                Contas de {{ installation.name }} — {{ installation.company.name }}
             </h1>
 
             <p class="text-muted mb-0">
@@ -75,8 +75,18 @@
 
             {% if input_files or manual_bills %}
 
-                {% if input_files %}
-                    <div class="d-flex justify-content-end px-4 pt-3">
+                <div class="d-flex justify-content-end gap-2 px-4 pt-3">
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                        id="selectErrorFiles"
+                        title="Marca só os PDFs com situação Erro"
+                    >
+                        <i class="bi bi-exclamation-circle me-1"></i>
+                        Selecionar com erro
+                    </button>
+
+                    {% if input_files %}
                         <button
                             type="submit"
                             form="batchProcessForm"
@@ -85,8 +95,18 @@
                             <i class="bi bi-gear me-1"></i>
                             Processar selecionados
                         </button>
-                    </div>
-                {% endif %}
+                    {% endif %}
+
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-outline-danger rounded-pill px-3"
+                        data-bs-toggle="modal"
+                        data-bs-target="#deleteSelectedModal"
+                    >
+                        <i class="bi bi-trash me-1"></i>
+                        Excluir selecionados
+                    </button>
+                </div>
 
                 <div class="table-responsive">
 
@@ -95,15 +115,13 @@
                         <thead class="table-light">
                             <tr>
                                 <th class="py-3 ps-4" style="width: 1%;">
-                                    {% if input_files %}
-                                        <input
-                                            type="checkbox"
-                                            class="form-check-input"
-                                            id="selectAllInputFiles"
-                                            title="Selecionar todos"
-                                            onclick="document.querySelectorAll('.input-file-checkbox').forEach(function(cb){cb.checked = this.checked;}, this)"
-                                        >
-                                    {% endif %}
+                                    <input
+                                        type="checkbox"
+                                        class="form-check-input"
+                                        id="selectAllInputFiles"
+                                        title="Selecionar todos"
+                                        onclick="document.querySelectorAll('.row-checkbox').forEach(function(cb){cb.checked = this.checked;}, this)"
+                                    >
                                 </th>
 
                                 <th class="px-4 py-3">
@@ -136,7 +154,7 @@
                                 <tr
                                     class="input-file-row"
                                     style="cursor: pointer;"
-                                    onclick="if (!event.target.closest('a, button, input')) { const cb = this.querySelector('.input-file-checkbox'); cb.checked = !cb.checked; }"
+                                    onclick="if (!event.target.closest('a, button, input')) { const cb = this.querySelector('.row-checkbox'); cb.checked = !cb.checked; }"
                                 >
 
                                     <td class="ps-4">
@@ -145,7 +163,10 @@
                                             name="input_file_ids"
                                             value="{{ input_file.id }}"
                                             form="batchProcessForm"
-                                            class="form-check-input input-file-checkbox"
+                                            class="form-check-input row-checkbox"
+                                            data-tipo="pdf"
+                                            data-status="{{ input_file.status }}"
+                                            data-tem-contas="{% if input_file.energy_bills.exists %}1{% else %}0{% endif %}"
                                         >
                                     </td>
 
@@ -366,9 +387,22 @@
                             {# Contas inseridas manualmente #}
                             {% for bill in manual_bills %}
 
-                                <tr>
+                                <tr
+                                    class="input-file-row"
+                                    style="cursor: pointer;"
+                                    onclick="if (!event.target.closest('a, button, input')) { const cb = this.querySelector('.row-checkbox'); cb.checked = !cb.checked; }"
+                                >
 
-                                    <td class="ps-4"></td>
+                                    <td class="ps-4">
+                                        <input
+                                            type="checkbox"
+                                            name="manual_bill_ids"
+                                            value="{{ bill.id }}"
+                                            form="batchProcessForm"
+                                            class="form-check-input row-checkbox"
+                                            data-tipo="manual"
+                                        >
+                                    </td>
 
                                     <td class="px-4">
 
@@ -604,7 +638,95 @@
     </div>
 </div>
 
+<div class="modal fade" id="deleteSelectedModal" tabindex="-1" aria-labelledby="deleteSelectedModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="deleteSelectedModalTitle">
+                    Excluir selecionados
+                </h2>
+
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+
+            <div class="modal-body">
+                <p class="mb-0" id="deleteSelectedResumo"></p>
+
+                <div class="alert alert-warning small mt-3 mb-0 d-none" id="deleteSelectedPulados">
+                    <span id="deleteSelectedPuladosQtd"></span> PDF(s) selecionado(s) têm contas
+                    extraídas e <strong>não serão excluídos</strong>.
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">
+                    Cancelar
+                </button>
+
+                {# envia o mesmo formulário das caixas de seleção, mas para a URL de exclusão #}
+                <button
+                    type="submit"
+                    form="batchProcessForm"
+                    formaction="{% url 'energy:input_file_delete_batch' installation_id=installation.id %}"
+                    class="btn btn-danger rounded-pill px-4"
+                    id="deleteSelectedConfirmar"
+                >
+                    <i class="bi bi-trash me-1"></i>
+                    Excluir
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
 <script>
+    // "Selecionar com erro": desmarca tudo e marca só os PDFs com situação Erro.
+    const botaoErros = document.getElementById("selectErrorFiles");
+
+    if (botaoErros) {
+        botaoErros.addEventListener("click", function () {
+            document.querySelectorAll(".row-checkbox").forEach(function (cb) {
+                cb.checked = cb.dataset.status === "error";
+            });
+
+            document.getElementById("selectAllInputFiles").checked = false;
+        });
+    }
+
+    // Conta o que está marcado e monta o texto da janela "Excluir selecionados".
+    document
+        .getElementById("deleteSelectedModal")
+        .addEventListener("show.bs.modal", function () {
+            const marcadas = Array.from(document.querySelectorAll(".row-checkbox:checked"));
+
+            const pdfs = marcadas.filter(function (cb) { return cb.dataset.tipo === "pdf"; });
+            const pulados = pdfs.filter(function (cb) { return cb.dataset.temContas === "1"; }).length;
+            const pdfsExcluir = pdfs.length - pulados;
+            const manuais = marcadas.length - pdfs.length;
+
+            const partes = [];
+            if (pdfsExcluir) { partes.push(pdfsExcluir + " PDF(s)"); }
+            if (manuais) { partes.push(manuais + " conta(s) manual(is)"); }
+
+            const resumo = document.getElementById("deleteSelectedResumo");
+            const confirmar = document.getElementById("deleteSelectedConfirmar");
+
+            if (marcadas.length === 0) {
+                resumo.textContent = "Nenhum item selecionado. Marque os PDFs ou as contas que deseja excluir.";
+            } else if (partes.length === 0) {
+                resumo.textContent = "Nenhum dos itens selecionados pode ser excluído.";
+            } else {
+                resumo.textContent = "Serão excluídos " + partes.join(" e ") + ". Esta ação não pode ser desfeita.";
+            }
+
+            confirmar.disabled = partes.length === 0;
+
+            document.getElementById("deleteSelectedPuladosQtd").textContent = pulados;
+            document.getElementById("deleteSelectedPulados").classList.toggle("d-none", pulados === 0);
+        });
+
     // Preenche a janela com o arquivo do botão "Reprocessar" clicado.
     document
         .getElementById("reprocessModal")

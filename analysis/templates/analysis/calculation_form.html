@@ -12,6 +12,10 @@
             <p class="text-muted mb-0">
                 Selecione a empresa, a instalação e as contas que entrarão na análise.
             </p>
+
+            <p class="text-muted small mb-0 mt-1">
+                Campos com <span class="text-danger">*</span> são obrigatórios.
+            </p>
         </div>
 
         <div class="card border-0 shadow-sm">
@@ -34,7 +38,7 @@
                             for="{{ form.company.id_for_label }}"
                             class="form-label"
                         >
-                            Empresa
+                            Empresa <span class="text-danger">*</span>
                         </label>
 
                         {{ form.company }}
@@ -58,7 +62,7 @@
                                 for="{{ form.installation.id_for_label }}"
                                 class="form-label"
                             >
-                                Instalação
+                                Instalação <span class="text-danger">*</span>
                             </label>
 
                             {{ form.installation }}
@@ -84,7 +88,7 @@
                                 for="{{ form.description.id_for_label }}"
                                 class="form-label"
                             >
-                                Descrição
+                                Descrição <span class="text-danger">*</span>
                             </label>
 
                             {{ form.description }}
@@ -102,7 +106,7 @@
 
                             <div class="mb-3">
                                 <h2 class="fs-5 mb-1">
-                                    Contas disponíveis
+                                    Contas disponíveis <span class="text-danger">*</span>
                                 </h2>
 
                                 <p class="text-muted small mb-0">
