@@ -14,7 +14,7 @@ from django.utils.html import format_html
 
 from companies.models import Installation
 from core.utils import INSTALACAO_REGEX, UNIDADE_CONSUMIDORA_REGEX
-from energy.models import EnergyBill
+from energy.models import EnergyBill, modalidade_e_verde
 
 from .data_processing import dados_para_energy_bill, processar_dados_extraidos
 from .pdf_extraction import extrair_dados_pdf
@@ -56,6 +56,7 @@ class Resultado:
     mantidas: list = field(default_factory=list)
     puladas: list = field(default_factory=list)
     sem_numero: list = field(default_factory=list)
+    outra_modalidade: list = field(default_factory=list)
     repetidas: list = field(default_factory=list)
     removidas: list = field(default_factory=list)
     antigas_mantidas: list = field(default_factory=list)
@@ -268,6 +269,14 @@ def gravar_contas(input_file, contas, cadastrados, bloqueados,
             )
             continue
 
+        # O cálculo só vale para a modalidade Verde. Se a modalidade não
+        # foi lida (vazia), a conta é salva e o usuário a informa na revisão.
+        modalidade = conta.dados.get("tariff_type")
+
+        if modalidade and not modalidade_e_verde(modalidade):
+            resultado.outra_modalidade.append(f"{conta.periodo} ({modalidade})")
+            continue
+
         existente = EnergyBill.objects.filter(
             installation=installation,
             month=conta.month,
@@ -355,6 +364,13 @@ def montar_avisos(input_file, resultado, avisos):
                 manual_url,
                 urlencode({"installation": installation.id}),
             )
+        )
+
+    if resultado.outra_modalidade:
+        avisos.append(
+            f"{nome}: contas não salvas porque, no momento, a ferramenta só "
+            f"aceita a modalidade tarifária Verde: "
+            f"{', '.join(resultado.outra_modalidade)}."
         )
 
     if resultado.mantidas:

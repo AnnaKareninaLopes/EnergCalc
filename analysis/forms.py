@@ -1,7 +1,7 @@
 from django import forms
 
 from companies.models import Company, Installation
-from energy.models import EnergyBill
+from energy.models import EnergyBill, modalidade_e_verde
 
 
 class EnergyBillChoiceField(forms.ModelMultipleChoiceField):
@@ -135,3 +135,24 @@ class CalculationForm(forms.Form):
                     for conta in contas
                     if inicio <= conta.year * 12 + conta.month <= fim
                 ]
+
+    def clean_energy_bills(self):
+        contas = self.cleaned_data["energy_bills"]
+
+        # As contas novas já são barradas na entrada; esta conferência
+        # protege o cálculo contra contas antigas salvas antes da regra.
+        nao_verdes = [
+            f"{conta.month:02d}/{conta.year}"
+            for conta in contas
+            if not modalidade_e_verde(conta.tariff_type)
+        ]
+
+        if nao_verdes:
+            raise forms.ValidationError(
+                "No momento, o cálculo só é realizado para a modalidade "
+                "tarifária Verde. Contas de outra modalidade: "
+                + ", ".join(nao_verdes)
+                + "."
+            )
+
+        return contas

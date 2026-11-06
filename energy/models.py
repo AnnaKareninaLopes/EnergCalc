@@ -2,6 +2,12 @@ from django.db import models
 from django.core.validators import MaxValueValidator, MinValueValidator
 import os
 
+
+def modalidade_e_verde(modalidade):
+    """O modelo de otimização foi feito só para a modalidade Verde."""
+    return "verde" in (modalidade or "").lower()
+
+
 class InputFile(models.Model):
     installation = models.ForeignKey(
         'companies.Installation',

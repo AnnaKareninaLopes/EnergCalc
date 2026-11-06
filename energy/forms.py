@@ -2,7 +2,7 @@ from django import forms
 from django.forms import modelformset_factory
 
 from companies.models import Company, Installation
-from .models import EnergyBill
+from .models import EnergyBill, modalidade_e_verde
 
 
 class InstallationSelect(forms.Select):
@@ -231,6 +231,17 @@ class EnergyBillForm(forms.ModelForm):
             valor = self.initial.get(campo)
             if valor is not None:
                 self.initial[campo] = format(valor, "f")
+
+    def clean_tariff_type(self):
+        modalidade = self.cleaned_data["tariff_type"]
+
+        if not modalidade_e_verde(modalidade):
+            raise forms.ValidationError(
+                "No momento, a ferramenta só aceita contas da modalidade "
+                "tarifária Verde (ex.: THS Verde A4)."
+            )
+
+        return modalidade
 
     def _installation_for_unique_check(self, cleaned_data):
         # Na edição, a instalação vem da própria conta (não é campo do form),
