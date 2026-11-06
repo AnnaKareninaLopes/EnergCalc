@@ -97,7 +97,7 @@
 
                             {% if bill.source == "manual" %}
                                 <span class="badge bg-secondary">
-                                    <i class="bi bi-pencil-square me-1"></i>
+                                    <i class="bi bi-keyboard me-1"></i>
                                     Inserida manualmente
                                 </span>
                             {% else %}
@@ -110,7 +110,7 @@
                                 href="{% url 'energy:energy_bill_update' pk=bill.id %}?next={{ request.get_full_path|urlencode }}"
                                 class="btn btn-sm btn-outline-primary rounded-pill px-3"
                             >
-                                <i class="bi bi-pencil me-1"></i>
+                                <i class="bi bi-pencil-square me-1"></i>
                                 Editar
                             </a>
 
