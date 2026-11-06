@@ -36,3 +36,9 @@ Thumbs.db
 
 docs/
 teste_*.py
+
+# TCC, mestrado e documentos pessoais: ficam no Drive, não no git
+latex/
+
+# logs do CBC: são recriados ao rodar comparar_inteiro_continuo.py
+analise_tcc/
