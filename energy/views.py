@@ -106,17 +106,23 @@ from django.db.models import Count, Q
 
 @login_required
 def input_file_company_list(request):
+    # Empresas e instalações inativas não aparecem aqui, como nos
+    # formulários de envio, de conta manual e de cálculo. Os dados delas
+    # continuam guardados e voltam a aparecer se forem reativadas.
+    instalacao_ativa = Q(installations__is_active=True)
+
     companies = (
         Company.objects
-        .filter(owner=request.user)
+        .filter(owner=request.user, is_active=True)
         .annotate(
             input_file_count=Count(
                 "installations__input_files",
+                filter=instalacao_ativa,
                 distinct=True,
             ),
             manual_bill_count=Count(
                 "installations__energy_bills",
-                filter=Q(
+                filter=instalacao_ativa & Q(
                     installations__energy_bills__source="manual",
                     installations__energy_bills__input_file__isnull=True,
                 ),
@@ -124,6 +130,7 @@ def input_file_company_list(request):
             ),
             installation_count=Count(
                 "installations",
+                filter=instalacao_ativa,
                 distinct=True,
             ),
         )
@@ -137,7 +144,7 @@ def input_file_company_list(request):
         )
 
         company.single_installation = (
-            company.installations.first()
+            company.installations.filter(is_active=True).first()
             if company.installation_count == 1
             else None
         )
