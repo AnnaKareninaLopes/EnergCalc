@@ -19,6 +19,9 @@ from .forms import (
     EnergyBillForm,
     EnergyBillFormSet,
     EnergyBillManualForm,
+    EnergyBillBatchHeaderForm,
+    EnergyBillBatchRowFormSet,
+    meses_do_lote,
 )
 from .models import InputFile, EnergyBill
 
@@ -706,6 +709,140 @@ def energy_bill_create_manual(request):
             "next_url": next_url,
         },
     )
+
+@login_required
+def energy_bill_create_manual_batch(request):
+    next_url = get_safe_next_url(
+        request,
+        reverse("energy:input_file_company_list"),
+    )
+
+    if request.method == "POST":
+        header = EnergyBillBatchHeaderForm(request.POST, user=request.user)
+        formset = EnergyBillBatchRowFormSet(request.POST, prefix="linhas")
+
+        if header.is_valid() and formset.is_valid():
+            installation = header.cleaned_data["installation"]
+            meses = meses_do_lote(
+                header.cleaned_data["start_month"],
+                header.cleaned_data["start_year"],
+            )
+
+            preenchidas = [
+                (form, mes, ano)
+                for form, (mes, ano) in zip(formset.forms, meses)
+                if form.has_changed()
+            ]
+
+            if not preenchidas:
+                messages.error(
+                    request,
+                    "Preencha pelo menos um mês da tabela.",
+                )
+
+            else:
+                ja_existem = set(
+                    EnergyBill.objects
+                    .filter(installation=installation)
+                    .values_list("month", "year")
+                )
+
+                for form, mes, ano in preenchidas:
+                    if (mes, ano) in ja_existem:
+                        form.add_error(
+                            None,
+                            f"Já existe uma conta de {mes:02d}/{ano} "
+                            f"para esta instalação.",
+                        )
+
+                # tudo ou nada: com qualquer erro, nenhuma conta é salva
+                if not any(form.errors for form, _, _ in preenchidas):
+                    with transaction.atomic():
+                        for form, mes, ano in preenchidas:
+                            dados = form.cleaned_data
+
+                            EnergyBill.objects.create(
+                                installation=installation,
+                                input_file=None,
+                                source="manual",
+                                manually_edited=False,
+                                month=mes,
+                                year=ano,
+                                tariff_type=header.cleaned_data["tariff_type"],
+                                demand_with_icms_kw=dados["demand_with_icms_kw"],
+                                demand_with_icms_unit_price=(
+                                    dados["demand_with_icms_unit_price"]
+                                ),
+                                demand_without_icms_kw=(
+                                    dados["demand_without_icms_kw"]
+                                ),
+                                demand_without_icms_unit_price=(
+                                    dados["demand_without_icms_unit_price"]
+                                ),
+                                icms_tax_rate=(
+                                    dados["icms_tax_rate"]
+                                    if dados["icms_tax_rate"] is not None
+                                    else header.cleaned_data["icms_tax_rate"]
+                                ),
+                                contracted_demand=(
+                                    dados["contracted_demand"]
+                                    if dados["contracted_demand"] is not None
+                                    else header.cleaned_data["contracted_demand"]
+                                ),
+                            )
+
+                    quantidade = len(preenchidas)
+
+                    messages.success(
+                        request,
+                        "1 conta de energia inserida com sucesso."
+                        if quantidade == 1
+                        else f"{quantidade} contas de energia inseridas com sucesso.",
+                    )
+
+                    return redirect(
+                        "energy:input_file_list",
+                        installation_id=installation.id,
+                    )
+
+    else:
+        initial = {}
+
+        installation_id = request.GET.get("installation")
+
+        if installation_id:
+            installation = get_object_or_404(
+                Installation,
+                id=installation_id,
+                company__owner=request.user,
+            )
+
+            initial["installation"] = installation.id
+            initial["company"] = installation.company_id
+
+        header = EnergyBillBatchHeaderForm(user=request.user, initial=initial)
+        formset = EnergyBillBatchRowFormSet(prefix="linhas")
+
+    # nomes das linhas (ex.: "10/2024") a partir do mês/ano do topo;
+    # o JavaScript da página atualiza quando o usuário muda esses campos
+    try:
+        mes_inicial = int(header["start_month"].value() or 1)
+        ano_inicial = int(header["start_year"].value())
+        meses = meses_do_lote(mes_inicial, ano_inicial)
+    except (TypeError, ValueError):
+        meses = [(None, None)] * len(formset.forms)
+
+    return render(
+        request,
+        "energy/energy_bill_manual_batch_form.html",
+        {
+            "form": header,
+            "formset": formset,
+            "linhas": zip(formset.forms, meses),
+            "next_url": next_url,
+        },
+    )
+
 
 @login_required
 def energy_bill_delete_manual(request, pk):

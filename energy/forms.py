@@ -374,3 +374,215 @@ class EnergyBillManualForm(EnergyBillForm):
 
     def validate_constraints(self):
         pass
+
+
+# ---------------------------------------------------------------------
+# Inserir várias contas de uma vez (lançamento manual em tabela)
+# ---------------------------------------------------------------------
+
+MESES_POR_LOTE = 12
+
+MESES_NOMES = [
+    "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+]
+
+
+def meses_do_lote(mes_inicial, ano_inicial, quantidade=MESES_POR_LOTE):
+    """(10, 2024) -> [(10, 2024), (11, 2024), (12, 2024), (1, 2025), ...]"""
+    meses = []
+
+    for i in range(quantidade):
+        indice = mes_inicial - 1 + i
+        meses.append((indice % 12 + 1, ano_inicial + indice // 12))
+
+    return meses
+
+
+class EnergyBillBatchHeaderForm(forms.Form):
+    """Dados digitados uma vez só, valendo para todas as linhas."""
+
+    company = forms.ModelChoiceField(
+        queryset=Company.objects.none(),
+        label="Empresa",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    installation = forms.ModelChoiceField(
+        queryset=Installation.objects.none(),
+        label="Instalação",
+        widget=InstallationSelect(attrs={"class": "form-select"}),
+    )
+
+    start_month = forms.TypedChoiceField(
+        label="Mês inicial",
+        choices=[(i, nome) for i, nome in enumerate(MESES_NOMES, start=1)],
+        coerce=int,
+        initial=1,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    start_year = forms.IntegerField(
+        label="Ano inicial",
+        min_value=2010,
+        max_value=2100,
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+
+    tariff_type = forms.CharField(
+        label="Modalidade tarifária",
+        max_length=50,
+        widget=forms.TextInput(
+            attrs={"class": "form-control", "placeholder": "Ex.: THS Verde A4"}
+        ),
+    )
+
+    icms_tax_rate = forms.DecimalField(
+        label="Alíquota ICMS (%)",
+        required=False,
+        max_digits=10,
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={"class": "form-control", "step": "0.01"}),
+    )
+
+    contracted_demand = forms.IntegerField(
+        label="Demanda contratada (kW)",
+        min_value=0,
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        if user is not None:
+            self.fields["company"].queryset = Company.objects.filter(
+                owner=user,
+                is_active=True,
+            ).order_by("name")
+
+            installations = (
+                Installation.objects
+                .filter(
+                    company__owner=user,
+                    is_active=True,
+                    company__is_active=True,
+                )
+                .select_related("company")
+                .order_by("company__name", "name")
+            )
+
+            self.fields["installation"].queryset = installations
+            self.fields["installation"].widget.company_map = {
+                str(installation.pk): installation.company_id
+                for installation in installations
+            }
+
+    def clean_tariff_type(self):
+        modalidade = self.cleaned_data["tariff_type"]
+
+        if not modalidade_e_verde(modalidade):
+            raise forms.ValidationError(
+                "No momento, a ferramenta só aceita contas da modalidade "
+                "tarifária Verde (ex.: THS Verde A4)."
+            )
+
+        return modalidade
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        company = cleaned_data.get("company")
+        installation = cleaned_data.get("installation")
+
+        if company and installation and installation.company_id != company.id:
+            self.add_error(
+                "installation",
+                "Selecione uma instalação pertencente à empresa escolhida.",
+            )
+
+        return cleaned_data
+
+
+class EnergyBillBatchRowForm(forms.Form):
+    """
+    Uma linha da tabela (um mês). Linha toda em branco é ignorada; linha
+    com algum valor precisa ter os campos usados no cálculo. Alíquota e
+    demanda contratada em branco usam o valor informado no topo.
+    """
+
+    demand_with_icms_kw = forms.IntegerField(
+        required=False,
+        min_value=0,
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+
+    demand_with_icms_unit_price = forms.DecimalField(
+        required=False,
+        max_digits=15,
+        decimal_places=9,
+        widget=forms.NumberInput(
+            attrs={"class": "form-control", "step": "0.000000001"}
+        ),
+    )
+
+    demand_without_icms_kw = forms.IntegerField(
+        required=False,
+        min_value=0,
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+
+    demand_without_icms_unit_price = forms.DecimalField(
+        required=False,
+        max_digits=15,
+        decimal_places=9,
+        widget=forms.NumberInput(
+            attrs={"class": "form-control", "step": "0.000000001"}
+        ),
+    )
+
+    icms_tax_rate = forms.DecimalField(
+        required=False,
+        max_digits=10,
+        decimal_places=2,
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "step": "0.01",
+                "placeholder": "do topo",
+            }
+        ),
+    )
+
+    contracted_demand = forms.IntegerField(
+        required=False,
+        min_value=0,
+        widget=forms.NumberInput(
+            attrs={"class": "form-control", "placeholder": "do topo"}
+        ),
+    )
+
+    OBRIGATORIOS = (
+        "demand_with_icms_kw",
+        "demand_with_icms_unit_price",
+        "demand_without_icms_unit_price",
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        # só chega aqui se a linha tiver algum valor (linha em branco é
+        # pulada pelo formset, por causa do empty_permitted)
+        for campo in self.OBRIGATORIOS:
+            if cleaned_data.get(campo) is None and campo not in self.errors:
+                self.add_error(campo, "Informe este valor.")
+
+        return cleaned_data
+
+
+EnergyBillBatchRowFormSet = forms.formset_factory(
+    EnergyBillBatchRowForm,
+    extra=MESES_POR_LOTE,
+    min_num=0,
+    max_num=MESES_POR_LOTE,
+    validate_max=True,
+)

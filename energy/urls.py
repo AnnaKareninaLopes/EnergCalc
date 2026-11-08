@@ -71,6 +71,11 @@ urlpatterns = [
         name="energy_bill_create_manual",
     ),
     path(
+        "contas/inserir-varias/",
+        views.energy_bill_create_manual_batch,
+        name="energy_bill_create_manual_batch",
+    ),
+    path(
         "contas/<int:pk>/excluir/",
         views.energy_bill_delete_manual,
         name="energy_bill_delete_manual",
