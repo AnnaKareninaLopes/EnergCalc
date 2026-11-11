@@ -4,6 +4,8 @@ from django import forms
 from django.contrib.auth.forms import (
     AuthenticationForm,
     PasswordChangeForm,
+    PasswordResetForm,
+    SetPasswordForm,
     UserCreationForm,
 )
 
@@ -201,6 +203,35 @@ class CustomPasswordChangeForm(PasswordChangeForm):
 
         placeholders = {
             "old_password": "Senha atual",
+            "new_password1": "Nova senha",
+            "new_password2": "Confirme a nova senha",
+        }
+
+        for field_name, field in self.fields.items():
+            field.widget.attrs.update({
+                "class": "form-control py-2",
+                "placeholder": placeholders.get(field_name, ""),
+            })
+
+class CustomPasswordResetForm(PasswordResetForm):
+    """Tela "Esqueci minha senha": só o campo de e-mail, no estilo do sistema."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.fields["email"].widget.attrs.update({
+            "class": "form-control py-2",
+            "placeholder": "Entre com seu e-mail",
+        })
+
+
+class CustomSetPasswordForm(SetPasswordForm):
+    """Tela "Definir nova senha" (aberta pelo link do e-mail)."""
+
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(user, *args, **kwargs)
+
+        placeholders = {
             "new_password1": "Nova senha",
             "new_password2": "Confirme a nova senha",
         }

@@ -143,3 +143,39 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 # True no Docker: o nginx envia os PDFs depois que o Django confere o dono.
 SERVE_MEDIA_WITH_NGINX = env.bool('SERVE_MEDIA_WITH_NGINX', default=False)
+
+# E-mail ("Esqueci minha senha").
+# Com EMAIL_HOST_USER e EMAIL_HOST_PASSWORD no .env, envia pelo Gmail (SMTP).
+# Sem eles, o e-mail só aparece no terminal (útil para testes).
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
+
+if EMAIL_HOST_USER:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 20
+DEFAULT_FROM_EMAIL = f'EnergCalc <{EMAIL_HOST_USER}>' if EMAIL_HOST_USER else 'EnergCalc <nao-responda@localhost>'
+
+# Validade do link de redefinição de senha (em segundos): 1 dia.
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
+
+# Erros no terminal (no Docker: docker compose logs web).
+# Sem isto, com DEBUG=False o Django não mostra esses erros em lugar nenhum.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler'},
+    },
+    'loggers': {
+        # Falha ao enviar o e-mail de "Esqueci minha senha"
+        'django.contrib.auth': {'handlers': ['console'], 'level': 'ERROR', 'propagate': False},
+        # Erro 500 em qualquer página
+        'django.request': {'handlers': ['console'], 'level': 'ERROR', 'propagate': False},
+    },
+}
