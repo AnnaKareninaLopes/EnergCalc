@@ -3,29 +3,288 @@
 
 {% block conteudo_painel %}
 
-    <div class="container-fluid">
-        <h1 class="mb-4" style="color: var(--cor-primaria);">Visão Geral do Sistema</h1>
+    <div class="container-fluid" style="max-width: 1140px;">
 
-        <div class="row">
-            <div class="col-md-6 mb-3">
-                <div class="card shadow-sm border-0 h-100">
-                    <div class="card-body">
-                        <h5 class="card-title">Novo Cálculo CEMIG</h5>
-                        <p class="card-text text-muted">Inicie uma nova simulação de demanda de energia Tipo A.</p>
-                        <a href="#" class="btn btn-primary" style="background-color: var(--cor-interacao); border: none;">Acessar</a>
+        {# ---------- Para que serve ---------- #}
+        <h1 class="mb-2" style="color: var(--cor-primaria);">Bem-vindo(a) ao EnergCalc</h1>
+        <p class="mb-4">
+            O EnergCalc indica o valor de demanda contratada que tende a reduzir o custo da sua
+            unidade consumidora, com base no histórico das faturas. Vale para unidades do
+            Grupo A na modalidade tarifária Verde.
+        </p>
+
+        {# ---------- Como usar: 5 cards, um por passo ---------- #}
+        {# Passo feito = círculo verde com ✓; senão, o número. Os passos 3 e 5 não têm como ser medidos. #}
+        <h2 class="fs-5 mb-3" style="color: var(--cor-primaria);">Como usar</h2>
+
+        {# 1 por linha no celular, 2 no tablet, 5 lado a lado no computador; h-100 = todos da mesma altura #}
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-5 g-3 mb-4">
+            {# Passo 1 #}
+            <div class="col">
+                <div class="card shadow-sm border-0 h-100 text-center">
+                    <div class="card-body d-flex flex-column align-items-center">
+                        <div class="mb-2">
+                            {% if total_instalacoes %}
+                                <span class="rounded-circle bg-success text-white d-inline-flex align-items-center justify-content-center fs-5" style="width: 44px; height: 44px;" title="Passo feito">
+                                    <i class="bi bi-check-lg"></i>
+                                </span>
+                            {% else %}
+                                <span class="rounded-circle text-white d-inline-flex align-items-center justify-content-center fs-5 fw-bold" style="width: 44px; height: 44px; background-color: var(--cor-interacao);">1</span>
+                            {% endif %}
+                        </div>
+                        <h3 class="fs-6 fw-semibold mb-2">Cadastre a empresa</h3>
+                        <p class="small mb-3 {% if total_instalacoes %}text-success{% else %}text-muted{% endif %}">
+                            {% if total_instalacoes %}
+                                {{ total_empresas }} empresa{{ total_empresas|pluralize }} e
+                                {{ total_instalacoes }} instala{{ total_instalacoes|pluralize:"ção,ções" }}
+                                cadastrada{{ total_instalacoes|pluralize }}.
+                            {% else %}
+                                Cadastre a empresa e suas instalações.
+                            {% endif %}
+                        </p>
+                        <a href="{% url 'companies:company_list' %}" class="btn btn-sm btn-outline-primary rounded-pill w-100 mt-auto">Empresas</a>
                     </div>
                 </div>
             </div>
 
-            <div class="col-md-6 mb-3">
-                <div class="card shadow-sm border-0 h-100">
+            {# Passo 2 #}
+            <div class="col">
+                <div class="card shadow-sm border-0 h-100 text-center">
+                    <div class="card-body d-flex flex-column align-items-center">
+                        <div class="mb-2">
+                            {% if total_contas %}
+                                <span class="rounded-circle bg-success text-white d-inline-flex align-items-center justify-content-center fs-5" style="width: 44px; height: 44px;" title="Passo feito">
+                                    <i class="bi bi-check-lg"></i>
+                                </span>
+                            {% else %}
+                                <span class="rounded-circle text-white d-inline-flex align-items-center justify-content-center fs-5 fw-bold" style="width: 44px; height: 44px; background-color: var(--cor-interacao);">2</span>
+                            {% endif %}
+                        </div>
+                        <h3 class="fs-6 fw-semibold mb-2">Envie as faturas</h3>
+                        <p class="small mb-3 {% if total_contas %}text-success{% else %}text-muted{% endif %}">
+                            {% if total_contas %}
+                                {{ total_contas }} conta{{ total_contas|pluralize }} de energia salva{{ total_contas|pluralize }}.
+                            {% else %}
+                                Em PDF ou digitando os dados.
+                            {% endif %}
+                        </p>
+                        <a href="{% url 'energy:input_file_company_list' %}" class="btn btn-sm btn-outline-primary rounded-pill w-100 mt-auto">Contas de Energia</a>
+                    </div>
+                </div>
+            </div>
+
+            {# Passo 3 #}
+            <div class="col">
+                <div class="card shadow-sm border-0 h-100 text-center">
+                    <div class="card-body d-flex flex-column align-items-center">
+                        <div class="mb-2">
+                            <span class="rounded-circle text-white d-inline-flex align-items-center justify-content-center fs-5 fw-bold" style="width: 44px; height: 44px; background-color: var(--cor-interacao);">3</span>
+                        </div>
+                        <h3 class="fs-6 fw-semibold mb-2">Confira os dados</h3>
+                        <p class="small mb-3 text-muted">
+                            Principalmente a demanda medida e a contratada. Corrija em “Revisar contas”.
+                        </p>
+                        <a href="{% url 'energy:input_file_company_list' %}" class="btn btn-sm btn-outline-primary rounded-pill w-100 mt-auto">Contas de Energia</a>
+                    </div>
+                </div>
+            </div>
+
+            {# Passo 4 #}
+            <div class="col">
+                <div class="card shadow-sm border-0 h-100 text-center">
+                    <div class="card-body d-flex flex-column align-items-center">
+                        <div class="mb-2">
+                            {% if total_calculos %}
+                                <span class="rounded-circle bg-success text-white d-inline-flex align-items-center justify-content-center fs-5" style="width: 44px; height: 44px;" title="Passo feito">
+                                    <i class="bi bi-check-lg"></i>
+                                </span>
+                            {% else %}
+                                <span class="rounded-circle text-white d-inline-flex align-items-center justify-content-center fs-5 fw-bold" style="width: 44px; height: 44px; background-color: var(--cor-interacao);">4</span>
+                            {% endif %}
+                        </div>
+                        <h3 class="fs-6 fw-semibold mb-2">Faça o cálculo</h3>
+                        <p class="small mb-3 text-muted">
+                            Escolha a instalação e as faturas. Os 12 meses mais recentes já vêm marcados.
+                        </p>
+                        <a href="{% url 'analysis:calculation_create' %}" class="btn btn-sm btn-outline-primary rounded-pill w-100 mt-auto">Novo Cálculo</a>
+                    </div>
+                </div>
+            </div>
+
+            {# Passo 5 #}
+            <div class="col">
+                <div class="card shadow-sm border-0 h-100 text-center">
+                    <div class="card-body d-flex flex-column align-items-center">
+                        <div class="mb-2">
+                            <span class="rounded-circle text-white d-inline-flex align-items-center justify-content-center fs-5 fw-bold" style="width: 44px; height: 44px; background-color: var(--cor-interacao);">5</span>
+                        </div>
+                        <h3 class="fs-6 fw-semibold mb-2">Veja o resultado</h3>
+                        <p class="small mb-3 {% if total_calculos %}text-success{% else %}text-muted{% endif %}">
+                            {% if total_calculos %}
+                                {{ total_calculos }} cálculo{{ total_calculos|pluralize }} salvo{{ total_calculos|pluralize }}.
+                            {% else %}
+                                Os cálculos ficam salvos.
+                            {% endif %}
+                            Teste outros valores no simulador.
+                        </p>
+                        <a href="{% url 'analysis:result_list' %}" class="btn btn-sm btn-outline-primary rounded-pill w-100 mt-auto">Resultados</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        {# ---------- Orientações: cards com resumo; "Ver mais" abre o resto do texto ---------- #}
+        <h2 class="fs-5 mb-3" style="color: var(--cor-primaria);">Orientações</h2>
+
+        {# align-items-start: abrir um card não estica o card ao lado #}
+        <div class="row g-3 align-items-start mb-4">
+            <div class="col-12 col-md-6">
+                <div class="card shadow-sm border-0">
                     <div class="card-body">
-                        <h5 class="card-title">Últimos Resultados</h5>
-                        <p class="card-text text-muted">Nenhum cálculo recente encontrado.</p>
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 me-2 text-white" style="width: 36px; height: 36px; background-color: var(--cor-primaria);">
+                                <i class="bi bi-graph-up"></i>
+                            </span>
+                            <h3 class="fs-6 fw-semibold mb-0">Como ler o resultado</h3>
+                        </div>
+                        <p class="small text-muted mb-2">É uma recomendação baseada no histórico, não uma garantia.</p>
+
+                        <div class="collapse" id="textoResultado">
+                            <ul class="small">
+                                <li>Se o uso da instalação mudar, o custo muda também.</li>
+                                <li>A economia usa as tarifas das faturas escolhidas. Reajustes mudam os valores em reais, mas normalmente não mudam qual é a melhor demanda.</li>
+                            </ul>
+                        </div>
+
+                        <div class="text-end">
+                            <button class="btn btn-sm btn-link text-decoration-none p-0 ver-mais" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#textoResultado"
+                                    aria-expanded="false" aria-controls="textoResultado">
+                                <span class="rotulo">Ver mais</span> <i class="bi bi-chevron-down"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 me-2 text-white" style="width: 36px; height: 36px; background-color: var(--cor-primaria);">
+                                <i class="bi bi-building"></i>
+                            </span>
+                            <h3 class="fs-6 fw-semibold mb-0">Antes de pedir a alteração à distribuidora</h3>
+                        </div>
+                        <p class="small text-muted mb-2">Valor mínimo e prazos para pedir a redução.</p>
+
+                        <div class="collapse" id="textoDistribuidora">
+                            <ul class="small">
+                                <li>O valor mínimo contratado é de 30 kW.</li>
+                                <li>A redução pode ser pedida uma vez a cada 12 meses, com 90 dias de antecedência (A4 e AS) ou 180 dias (A3a).</li>
+                                <li>O aumento depende da avaliação da distribuidora.</li>
+                            </ul>
+                        </div>
+
+                        <div class="text-end">
+                            <button class="btn btn-sm btn-link text-decoration-none p-0 ver-mais" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#textoDistribuidora"
+                                    aria-expanded="false" aria-controls="textoDistribuidora">
+                                <span class="rotulo">Ver mais</span> <i class="bi bi-chevron-down"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 me-2 text-white" style="width: 36px; height: 36px; background-color: var(--cor-primaria);">
+                                <i class="bi bi-arrow-repeat"></i>
+                            </span>
+                            <h3 class="fs-6 fw-semibold mb-0">Quando refazer o cálculo</h3>
+                        </div>
+                        <p class="small text-muted mb-2">Mudou equipamento, área ou funcionamento? Refaça o cálculo.</p>
+
+                        <div class="collapse" id="textoRefazer">
+                            <p class="small mb-2">A demanda é o maior pico de uso do mês. Refaça o cálculo quando houver:</p>
+                            <ul class="small">
+                                <li>novos equipamentos de grande potência (ar-condicionado, câmaras frias, motores, laboratórios);</li>
+                                <li>troca por equipamentos mais eficientes (LED, ar-condicionado inverter), que costuma reduzir a demanda;</li>
+                                <li>ampliação ou redução da área, ou mudança no funcionamento (turnos, horários, calendário);</li>
+                                <li>instalação de geração própria, como a solar.</li>
+                            </ul>
+                            <p class="small">
+                                Meses atípicos (reforma, greve, equipamento quebrado) distorcem o resultado.
+                                Desmarque esses meses no Novo Cálculo ou escolha outro período.
+                            </p>
+                            <p class="small">
+                                <strong>Dica:</strong> evite ligar vários equipamentos grandes ao mesmo tempo,
+                                principalmente no início do expediente. Isso reduz o pico de demanda.
+                            </p>
+                        </div>
+
+                        <div class="text-end">
+                            <button class="btn btn-sm btn-link text-decoration-none p-0 ver-mais" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#textoRefazer"
+                                    aria-expanded="false" aria-controls="textoRefazer">
+                                <span class="rotulo">Ver mais</span> <i class="bi bi-chevron-down"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 me-2 text-white" style="width: 36px; height: 36px; background-color: var(--cor-primaria);">
+                                <i class="bi bi-exclamation-circle"></i>
+                            </span>
+                            <h3 class="fs-6 fw-semibold mb-0">Limitações</h3>
+                        </div>
+                        <p class="small text-muted mb-2">Vale só para o Grupo A, modalidade Verde.</p>
+
+                        <div class="collapse" id="textoLimitacoes">
+                            <ul class="small">
+                                <li>Não considera a geração própria, a demanda de injeção nem o fator de potência.</li>
+                                <li>Supõe que os próximos meses serão parecidos com os meses escolhidos.</li>
+                            </ul>
+                        </div>
+
+                        <div class="text-end">
+                            <button class="btn btn-sm btn-link text-decoration-none p-0 ver-mais" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#textoLimitacoes"
+                                    aria-expanded="false" aria-controls="textoLimitacoes">
+                                <span class="rotulo">Ver mais</span> <i class="bi bi-chevron-down"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+
+    <script>
+        // Troca "Ver mais" por "Ver menos" (e gira a seta) quando o card abre.
+        document.querySelectorAll(".ver-mais").forEach(function (botao) {
+            const alvo = document.querySelector(botao.dataset.bsTarget);
+            const rotulo = botao.querySelector(".rotulo");
+            const seta = botao.querySelector("i");
+
+            alvo.addEventListener("show.bs.collapse", function () {
+                rotulo.textContent = "Ver menos";
+                seta.classList.replace("bi-chevron-down", "bi-chevron-up");
+            });
+            alvo.addEventListener("hide.bs.collapse", function () {
+                rotulo.textContent = "Ver mais";
+                seta.classList.replace("bi-chevron-up", "bi-chevron-down");
+            });
+        });
+    </script>
 
 {% endblock %}
