@@ -4,6 +4,10 @@ from pulp import lpSum
 # REN ANEEL nº 1.000/2021, art. 148, III: demanda contratada mínima do Grupo A
 DEMANDA_MINIMA_GRUPO_A_KW = 30
 
+# M do modelo = FATOR_M × maior demanda medida (escolha do orientador:
+# margem de segurança acima do mínimo necessário, sem ser grande demais)
+FATOR_M = 3
+
 
 def period_cost(
     contracted_demand,
@@ -72,11 +76,12 @@ def calculate_optimal_demand(
 
     penalty_factor = float(penalty_factor)
     penalty_tolerance = float(penalty_tolerance)
-    # M = maior demanda medida: é o menor valor que ainda deixa as duas
-    # restrições com M sempre satisfeitas quando "desligadas", pois
+    # A maior demanda medida já basta para deixar as duas restrições com M
+    # sempre satisfeitas quando "desligadas", pois
     # D_t - (1 + ε)C <= D_t e D_t - C <= D_t para todo C >= 0.
-    # Um M muito maior que isso enfraquece a relaxação linear do CBC.
-    big_m = max(float(q) for q in quantities_with_icms)
+    # Usa-se FATOR_M vezes esse valor como margem de segurança; um M muito
+    # maior que isso enfraqueceria a relaxação linear do CBC.
+    big_m = FATOR_M * max(float(q) for q in quantities_with_icms)
 
     model = pl.LpProblem(
         "Demanda_Contratada_MILP",
