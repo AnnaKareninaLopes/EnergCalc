@@ -870,11 +870,13 @@ def energy_bill_delete_manual(request, pk):
     )
 
 
-@login_required
+@login_required(redirect_field_name=None)
 def protected_media(request, path):
     """
     Entrega um PDF enviado só para o dono dele.
     Responde 404 para quem não é dono (sem revelar que o arquivo existe).
+    Sem login, vai para a tela de login sem ?next= (o nome do arquivo
+    não aparece no endereço).
     """
     input_file = (
         InputFile.objects
@@ -891,12 +893,17 @@ def protected_media(request, path):
     if settings.SERVE_MEDIA_WITH_NGINX:
         response = HttpResponse(content_type="application/pdf")
         response["X-Accel-Redirect"] = f"/protected-media/{quote(path)}"
-        return response
+    else:
+        # Sem nginx (runserver no Windows), o próprio Django envia.
+        full_path = Path(settings.MEDIA_ROOT) / path
 
-    # Sem nginx (runserver no Windows), o próprio Django envia.
-    full_path = Path(settings.MEDIA_ROOT) / path
+        if not full_path.is_file():
+            raise Http404
 
-    if not full_path.is_file():
-        raise Http404
+        response = FileResponse(open(full_path, "rb"), content_type="application/pdf")
 
-    return FileResponse(open(full_path, "rb"), content_type="application/pdf")
+    # Fatura é dado sensível: o navegador não deve guardar cópia
+    # (num computador compartilhado, outra pessoa abriria pelo cache).
+    response["Cache-Control"] = "private, no-store"
+
+    return response
